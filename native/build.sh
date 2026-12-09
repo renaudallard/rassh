@@ -9,15 +9,16 @@ set -eu
 
 LIBRESSL_VERSION=4.4.1
 LIBRESSL_SHA256=290cdf1b53c086255dc302f118b98602a444e9ae6d11e9bfdd8c9b1b60aa3a22
-OPENSSH_VERSION=10.6p2
-OPENSSH_SHA256=9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b
+# Unreleased openssh-portable commit, for mldsa87-p384 keys.
+OPENSSH_VERSION=0b7ebf7749a68badb2ef4f85ee7d645780d9ef2d
+OPENSSH_SHA256=b8067b2435defecf6574c2e8042fd0add068d00edc231719cacf1dba58bfc49e
 API=33
 
 # scp and sftp find ssh through PATH, see SSH_PROGRAM below.
 PROGRAMS="ssh ssh-keygen ssh-agent ssh-add scp sftp"
 
 LIBRESSL_URL=https://cdn.openbsd.org/pub/OpenBSD/LibreSSL
-OPENSSH_URL=https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable
+OPENSSH_URL=https://github.com/openssh/openssh-portable/archive
 
 top=$(cd "$(dirname "$0")/.." && pwd)
 native=$top/native
@@ -102,10 +103,12 @@ build_abi()
 	# provides bzero() as a macro, which the configure link test misses.
 	# The xauth path is fixed, configure would put the one of the build
 	# host into ssh.
-	unpack "$work/openssh-$OPENSSH_VERSION.tar.gz" "$dir/openssh"
+	unpack "$work/$OPENSSH_VERSION.tar.gz" "$dir/openssh"
 	patch -d "$dir/openssh" -p1 < "$native/openssh-android.patch"
 	(
 		cd "$dir/openssh"
+		# A git snapshot comes without configure.
+		autoreconf
 		./configure --host="$target" --with-ssl-dir="$prefix" \
 		    --disable-security-key --disable-pkcs11 \
 		    --sysconfdir=/etc/ssh --with-xauth=/usr/bin/xauth \
@@ -142,7 +145,7 @@ jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
 
 mkdir -p "$work"
 fetch "$LIBRESSL_URL" "libressl-$LIBRESSL_VERSION.tar.gz" "$LIBRESSL_SHA256"
-fetch "$OPENSSH_URL" "openssh-$OPENSSH_VERSION.tar.gz" "$OPENSSH_SHA256"
+fetch "$OPENSSH_URL" "$OPENSSH_VERSION.tar.gz" "$OPENSSH_SHA256"
 
 for abi in "$@"; do
 	build_abi "$abi"

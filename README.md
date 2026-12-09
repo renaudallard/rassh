@@ -15,7 +15,7 @@
     <img src="https://img.shields.io/github/actions/workflow/status/renaudallard/rassh/build.yml?style=flat-square&label=build" alt="Build"/>
   </a>
   <img src="https://img.shields.io/badge/Android-13%2B-3DDC84?logo=android&logoColor=white&style=flat-square" alt="Android 13 or newer"/>
-  <img src="https://img.shields.io/badge/OpenSSH-10.6p2-1C2833?style=flat-square" alt="OpenSSH 10.6p2"/>
+  <img src="https://img.shields.io/badge/OpenSSH-snapshot%200b7ebf7-1C2833?style=flat-square" alt="OpenSSH snapshot 0b7ebf7"/>
   <img src="https://img.shields.io/badge/LibreSSL-4.4.1-F2C232?style=flat-square" alt="LibreSSL 4.4.1"/>
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/license-ISC-green.svg?style=flat-square" alt="ISC license"/>
@@ -27,8 +27,9 @@
 
 <p align="center">
   <b>An SSH client for Android built around the real OpenSSH.</b><br/>
-  OpenSSH 10.6p2 and LibreSSL 4.4.1 running on a pseudo-terminal, an xterm
-  compatible terminal emulator, and the keys a phone keyboard lacks.
+  OpenSSH (snapshot 0b7ebf7) and LibreSSL 4.4.1 running on a
+  pseudo-terminal, an xterm compatible terminal emulator, and the keys a
+  phone keyboard lacks.
 </p>
 
 ---
@@ -46,7 +47,7 @@ keys are encrypted and unlocked with it.
 ## Features
 
 - **OpenSSH programs** - `ssh`, `ssh-keygen`, `ssh-agent`, `ssh-add`, `scp`
-  and `sftp` from OpenSSH 10.6p2, built with LibreSSL 4.4.1
+  and `sftp` from OpenSSH (snapshot 0b7ebf7), built with LibreSSL 4.4.1
 - **Extra keys** - two rows below the terminal, `ESC` `/` `|` `-`
   `HOME` `↑` `END` `PGUP` and `TAB` `CTRL` `ALT` `~` `←` `↓` `→` `PGDN`.
   `CTRL` and `ALT` apply to the next key, typed or tapped, and `ESC`,
@@ -469,7 +470,8 @@ fastlane/ store descriptions, screenshots and changelogs, read by F-Droid
 
 ## Building
 
-You need JDK 17 or later, the Android SDK with platform 37, and NDK r30.
+You need JDK 17 or later, the Android SDK with platform 37, NDK r30 and
+autoconf.
 `native/build.sh` runs on x86_64 Linux and on macOS, where the NDK
 toolchain is.
 
@@ -479,8 +481,9 @@ native/build.sh
 ./gradlew :core:test :app:assembleDebug
 ```
 
-`native/build.sh` downloads the LibreSSL and OpenSSH release tarballs
-from cdn.openbsd.org, checks their SHA-256 and builds them for
+`native/build.sh` downloads the LibreSSL release tarball from
+cdn.openbsd.org and the OpenSSH snapshot from GitHub, checks their
+SHA-256, makes OpenSSH's configure with autoreconf and builds them for
 `arm64-v8a`, or for the ABIs given as arguments: `x86_64` for an
 emulator, which no release includes. The programs go to
 `app/src/main/jniLibs`, and their license files, shown in the About
@@ -534,7 +537,7 @@ As of October 2026, from each project's own pages and sources.
 
 | | rassh | Termux + openssh | ConnectBot | Termius | Haven |
 | --- | --- | --- | --- | --- | --- |
-| SSH code | OpenSSH 10.6p2 | OpenSSH 10.6p1 | sshlib | proprietary | JSch, sshlib in preview |
+| SSH code | OpenSSH snapshot 0b7ebf7 | OpenSSH 10.6p1 | sshlib | proprietary | JSch, sshlib in preview |
 | License | ISC | GPLv3 | Apache-2.0 | proprietary | AGPL-3.0 |
 | Hosts in `~/.ssh/config` | yes | yes | no | no | no |
 | Jump hosts | yes | yes | yes | yes | yes |
