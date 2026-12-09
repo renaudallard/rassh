@@ -44,6 +44,11 @@ FIDO security keys and PKCS#11 are left out, see
 [Limitations](#limitations). Once a fingerprint is enrolled, private
 keys are encrypted and unlocked with it.
 
+The `alpha` branch builds an unreleased OpenSSH, commit 0b7ebf7 of
+openssh-portable master from 2026-12-06, for its mldsa87-p384 keys. Its
+versions, such as 0.2.0-alpha1, are GitHub pre-releases, neither on
+F-Droid nor on Google Play.
+
 ## Features
 
 - **OpenSSH programs** - `ssh`, `ssh-keygen`, `ssh-agent`, `ssh-add`, `scp`
@@ -507,8 +512,8 @@ and the release build, on every push and pull request, and keeps the
 APKs and the release app bundle as artifacts. A local release build is
 signed when `RASSH_KEYSTORE_FILE` names the keystore and the password
 and alias variables below are set. The workflow builds without the key.
-For pushes to `main` of this repository only, a job of its own, on
-another machine than the build and what it ran, signs the APK with
+For pushes to `main` and `alpha` of this repository only, a job of its
+own, on another machine than the build and what it ran, signs the APK with
 `apksigner` and the bundle for Google Play with `jarsigner`, keeping
 them as the `rassh-release` and `rassh-bundle` artifacts. Those of
 forks, other branches and pull requests stay unsigned.
@@ -521,9 +526,11 @@ when one is newer. Each release gets one issue, also once it is closed.
 ## Releases
 
 Bumping `versionName` in `app/build.gradle.kts` and pushing to `main`
-publishes a release tagged `v<versionName>` with the signed APK. Pushes
-whose version already has a release publish nothing. F-Droid takes the
-notes of a version from
+or `alpha` publishes a release tagged `v<versionName>` with the signed
+APK. A version with a suffix, such as `0.2.0-alpha1`, is published as a
+pre-release, which the latest release link skips and F-Droid ignores.
+Pushes whose version already has a release publish nothing. F-Droid
+takes the notes of a version from
 `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, 500
 characters at most.
 

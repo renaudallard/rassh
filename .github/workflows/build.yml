@@ -60,14 +60,14 @@ jobs:
 
   # Sign the release on a machine of its own: the build ran the code of
   # Gradle, its plugins and dependencies, some of which may still run
-  # there, where the key must never be. Only pushes to main of this
-  # repository are signed, other branches would make APKs that install
-  # over the release of the same version. The APK keeps its alignment and
+  # there, where the key must never be. Only pushes to main and alpha of
+  # this repository are signed, other branches would make APKs that
+  # install over the release of the same version. The APK keeps its alignment and
   # v2 only, as Gradle signed it: F-Droid copies this signature onto its
   # own unsigned build.
   sign:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'renaudallard/rassh'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/alpha') && github.repository == 'renaudallard/rassh'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
@@ -134,11 +134,12 @@ jobs:
           name: rassh-bundle
           path: signed/app-release.aab
 
-  # Publish the signed APK when versionName has no release yet.
+  # Publish the signed APK when versionName has no release yet, as a
+  # pre-release when it has a suffix such as -alpha1.
   # Forks have no signing key, and two pushes of a new version must not race.
   release:
     needs: sign
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'renaudallard/rassh'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/alpha') && github.repository == 'renaudallard/rassh'
     concurrency:
       group: release
       cancel-in-progress: false
@@ -177,5 +178,9 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           cp signed/app-release.apk "rassh-$TAG.apk"
+          case $TAG in
+          *-*) pre=--prerelease ;;
+          *) pre= ;;
+          esac
           gh release create "$TAG" "rassh-$TAG.apk" --target "$GITHUB_SHA" \
-              --title "rassh $TAG" --generate-notes
+              --title "rassh $TAG" --generate-notes $pre
