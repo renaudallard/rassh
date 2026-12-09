@@ -123,14 +123,17 @@ keys are encrypted and unlocked with it.
   `ForwardAgent yes`, read by its own ssh without the app's options,
   gets no key either. A host whose `IdentityAgent` is set, by a `Host *`
   block for one, uses that agent instead and gets no vault key
-- **Key management** - generate ed25519, ecdsa, rsa or mldsa44-ed25519
-  keys, import, rename or delete private keys, create a missing public
-  key or one ssh cannot load, show, copy or share public keys. Each key
-  is listed with whether it is encrypted in the vault or in clear and,
-  from its public key, its type, comment and SHA-256 fingerprint, as ssh
-  prints it. OpenSSH 10.6 renamed the experimental
-  `ssh-mldsa44-ed25519@openssh.com` keys, mldsa44-ed25519 keys made with
-  older versions of rassh no longer load and must be generated again
+- **Key management** - generate ed25519, ecdsa (P-384), rsa,
+  mldsa44-ed25519 or mldsa87-p384 keys, import, rename or delete private
+  keys, create a missing public key or one ssh cannot load, show, copy
+  or share public keys. Each key is listed with whether it is encrypted
+  in the vault or in clear and, from its public key, its type, comment
+  and SHA-256 fingerprint, as ssh prints it. OpenSSH 10.6 renamed the
+  experimental `ssh-mldsa44-ed25519@openssh.com` keys, mldsa44-ed25519
+  keys made with older versions of rassh no longer load and must be
+  generated again. OpenSSH does not offer mldsa87-p384 keys by default
+  yet: add `PubkeyAcceptedAlgorithms +ssh-mldsa87-p384` to the host's
+  block, the server must accept them as well
 - **File browser** - Browse files in the menu of a saved host: browse,
   download, upload, rename, delete files and empty folders and create
   folders over SFTP, through `ssh`, so the host's options, jump hosts

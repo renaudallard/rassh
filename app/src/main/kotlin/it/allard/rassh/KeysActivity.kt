@@ -535,6 +535,6 @@ class KeysActivity : Activity() {
         private const val MENU_IMPORT = 2
         private const val REQUEST_IMPORT = 1
         private const val FINGERPRINT_SIZE = 0.85f
-        private val KEY_TYPES = listOf("ed25519", "ecdsa", "rsa", "mldsa44-ed25519")
+        private val KEY_TYPES = listOf("ed25519", "ecdsa", "rsa", "mldsa44-ed25519", "mldsa87-p384")
     }
 }
