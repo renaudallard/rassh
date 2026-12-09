@@ -163,6 +163,11 @@ jobs:
           if gh release view "v$version" > /dev/null 2>&1; then
               echo "new=false" >> "$GITHUB_OUTPUT"
           else
+              # A full release from alpha would be the latest one and go to F-Droid.
+              case $GITHUB_REF:$version in
+              refs/heads/alpha:*-*) ;;
+              refs/heads/alpha:*) echo "alpha needs a versionName with a suffix"; exit 1 ;;
+              esac
               echo "new=true" >> "$GITHUB_OUTPUT"
           fi
 

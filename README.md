@@ -529,6 +529,7 @@ Bumping `versionName` in `app/build.gradle.kts` and pushing to `main`
 or `alpha` publishes a release tagged `v<versionName>` with the signed
 APK. A version with a suffix, such as `0.2.0-alpha1`, is published as a
 pre-release, which the latest release link skips and F-Droid ignores.
+On `alpha` a new version without a suffix stops the release job.
 Pushes whose version already has a release publish nothing. F-Droid
 takes the notes of a version from
 `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, 500
