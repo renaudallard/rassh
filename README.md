@@ -478,8 +478,8 @@ fastlane/ store descriptions, screenshots and changelogs, read by F-Droid
 
 ## Building
 
-You need JDK 17 or later, the Android SDK with platform 37, NDK r30 and
-autoconf.
+You need JDK 17 or later, the Android SDK with platform 37, NDK r30,
+autoconf and automake.
 `native/build.sh` runs on x86_64 Linux and on macOS, where the NDK
 toolchain is.
 

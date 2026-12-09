@@ -32,9 +32,9 @@ jobs:
               "platforms;android-37.0" "build-tools;36.0.0" "ndk;$NDK_VERSION"
 
       # The SFTP tests talk to OpenSSH's sftp-server.
-      # autoconf makes configure for the OpenSSH git snapshot.
-      - name: Install sftp-server and autoconf
-        run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends openssh-sftp-server autoconf
+      # autoreconf makes configure for the OpenSSH git snapshot.
+      - name: Install sftp-server, autoconf and automake
+        run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends openssh-sftp-server autoconf automake
 
       - name: Build OpenSSH and LibreSSL
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" native/build.sh
