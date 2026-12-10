@@ -137,8 +137,9 @@ F-Droid nor on Google Play.
   experimental `ssh-mldsa44-ed25519@openssh.com` keys, mldsa44-ed25519
   keys made with older versions of rassh no longer load and must be
   generated again. OpenSSH does not offer mldsa87-p384 keys by default
-  yet: add `PubkeyAcceptedAlgorithms +ssh-mldsa87-p384` to the host's
-  block, the server must accept them as well
+  yet: saving a host with such a key adds `PubkeyAcceptedAlgorithms
+  +ssh-mldsa87-p384,ssh-mldsa87-p384-cert` to its block, unless it sets
+  `PubkeyAcceptedAlgorithms` itself. The server must accept them as well
 - **File browser** - Browse files in the menu of a saved host: browse,
   download, upload, rename, delete files and empty folders and create
   folders over SFTP, through `ssh`, so the host's options, jump hosts

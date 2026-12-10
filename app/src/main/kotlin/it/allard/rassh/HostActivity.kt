@@ -352,17 +352,19 @@ class HostActivity : Activity() {
          */
         val now = original?.let { config.find(it)?.other }.orEmpty()
         val moved = loadedComments.orEmpty().filter { it !in now }
+        val key = if (selected > 0) identities[selected - 1] else ""
         val host = Host(
             name = n,
             hostName = h,
             user = u,
             port = p,
-            identityFile = if (selected > 0) identities[selected - 1] else "",
+            identityFile = key,
             localForwards = lines(local),
             remoteForwards = lines(remote),
             dynamicForwards = lines(dynamic),
             other = lines(other).filter { it !in moved } + chosen.map { (c, v) -> Choices.line(c, v) } +
-                (if (restrict) listOf(ONLY_LINE) else emptyList()) + if (tmux.isChecked) TMUX_LINES else emptyList(),
+                (if (restrict) listOf(ONLY_LINE) else emptyList()) + (if (tmux.isChecked) TMUX_LINES else emptyList()) +
+                acceptLine(key, lines(other)),
         )
         config.put(original, host)
         val text = config.toString()
@@ -419,6 +421,18 @@ class HostActivity : Activity() {
                 write(text, read, n)
             }
         }
+    }
+
+    /*
+     * OpenSSH leaves mldsa87-p384 out of its defaults, ssh skips such a
+     * key without this line. Not added to a host naming the algorithms
+     * itself, ssh takes the first line.
+     */
+    private fun acceptLine(key: String, other: List<String>): List<String> {
+        val name = key.removePrefix("~/.ssh/")
+        if (name == key || !Keys.isValidName(name) || other.any { keyword(it) in ACCEPT_KEYWORDS }) return emptyList()
+        val type = Keys.publicKey(paths.sshDir, name)?.let { Keys.publicWords(it) }?.first()
+        return if (type == MLDSA87) listOf(ACCEPT_LINE) else emptyList()
     }
 
     /* Write text, the config with host n saved, unless the file changed since it was read. */
@@ -484,6 +498,11 @@ class HostActivity : Activity() {
         private val TMUX_KEYWORDS = setOf("remotecommand", "requesttty")
 
         private const val ONLY_LINE = "IdentitiesOnly yes"
+
+        private const val MLDSA87 = "ssh-mldsa87-p384"
+        private const val ACCEPT_LINE = "PubkeyAcceptedAlgorithms +$MLDSA87,$MLDSA87-cert"
+        /* PubkeyAcceptedKeyTypes is its old name, still read by ssh. */
+        private val ACCEPT_KEYWORDS = setOf("pubkeyacceptedalgorithms", "pubkeyacceptedkeytypes")
 
         private fun keyword(line: String): String? = SshConfig.keyword(line)?.first?.let { lowerAscii(it) }
 

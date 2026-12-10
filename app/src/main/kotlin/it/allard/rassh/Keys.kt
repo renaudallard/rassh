@@ -156,6 +156,10 @@ object Keys {
         return null
     }
 
+    /* The fields of the line ssh loads from a public key, see publicLine(): type, key and comment, or null. */
+    fun publicWords(pub: String): List<String>? =
+        publicLine(pub.toByteArray())?.toString(Charsets.UTF_8)?.trim()?.split(' ', '\t')?.filter { it.isNotEmpty() }
+
     private val PUBLIC_LINE = Regex("""(ssh|ecdsa|sk)-[a-z0-9@.-]+[ \t]+[A-Za-z0-9+/]+=*([ \t][^\n]*)?""")
 
     /** Whether data starts as a private key file does. */

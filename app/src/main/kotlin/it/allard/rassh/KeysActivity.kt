@@ -132,8 +132,7 @@ class KeysActivity : Activity() {
         adapter.items = keys.map { name ->
             /* The line ssh loads, past comments: type, key and comment. */
             val pub = Keys.publicKey(paths.sshDir, name)
-            val words = pub?.let { Keys.publicLine(it.toByteArray())?.toString(Charsets.UTF_8)?.trim()?.split(' ', '\t') }
-                ?.filter { it.isNotEmpty() }
+            val words = pub?.let { Keys.publicWords(it) }
             val about = when {
                 /* Named as early versions allowed, a key of the vault is in it already. */
                 !Keys.isValidName(name) -> getString(
