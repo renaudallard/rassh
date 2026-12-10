@@ -36,6 +36,9 @@ class Paths(context: Context) {
         "TMPDIR=$tmp",
     )
 
+    /* The ways a config can name a file of ~/.ssh. */
+    fun spellings(file: String) = listOf("~/.ssh/$file", "%d/.ssh/$file", File(sshDir, file).path)
+
     private fun program(name: String) = "$lib/lib$name.so"
 
     fun ensureSshDir() {

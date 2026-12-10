@@ -431,8 +431,9 @@ class HostActivity : Activity() {
      * set below it.
      */
     private fun needsAccept(key: String, other: List<String>): Boolean {
-        val name = key.removePrefix("~/.ssh/")
-        if (name == key || !Keys.isValidName(name) || other.any { keyword(it) in ACCEPT_KEYWORDS }) return false
+        val name = key.substringAfterLast('/')
+        if (key !in paths.spellings(name) || !Keys.isValidName(name) || other.any { keyword(it) in ACCEPT_KEYWORDS })
+            return false
         return Keys.publicKey(paths.sshDir, name)?.let { Keys.publicWords(it) }?.first() == MLDSA87
     }
 
