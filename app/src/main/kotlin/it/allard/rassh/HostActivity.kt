@@ -426,15 +426,19 @@ class HostActivity : Activity() {
 
     /*
      * OpenSSH leaves mldsa87-p384 out of its defaults, ssh skips such a
-     * key without ACCEPT_LINE. Not added where the algorithms are named
-     * already: ssh takes the first line, and a + one would widen a list
-     * set below it.
+     * key without ACCEPT_LINE. With the default keys, ssh may take any
+     * key of the app: id_mldsa87_p384, the name the key generator offers,
+     * or one of the vault through the agent. Not added where the
+     * algorithms are named already: ssh takes the first line, and a +
+     * one would widen a list set below it.
      */
     private fun needsAccept(key: String, other: List<String>): Boolean {
-        val name = key.substringAfterLast('/')
-        if (key !in paths.spellings(name) || !Keys.isValidName(name) || other.any { keyword(it) in ACCEPT_KEYWORDS })
-            return false
-        return Keys.publicKey(paths.sshDir, name)?.let { Keys.publicWords(it) }?.first() == MLDSA87
+        if (other.any { keyword(it) in ACCEPT_KEYWORDS }) return false
+        return (if (key.isEmpty()) identities else listOf(key)).any { k ->
+            val name = k.substringAfterLast('/')
+            k in paths.spellings(name) && Keys.isValidName(name) &&
+                Keys.publicKey(paths.sshDir, name)?.let { Keys.publicWords(it) }?.first() == MLDSA87
+        }
     }
 
     /* Write text, the config with host n saved, unless the file changed since it was read. */
