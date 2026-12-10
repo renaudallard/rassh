@@ -157,6 +157,22 @@ class SshConfig private constructor(
         }
 
     /**
+     * Whether a line of one of keywords may apply to host name from
+     * outside its first block: above the first Host or Match line, in a
+     * Match block, in a Host block naming name or a pattern, or in a later
+     * block of name. Included files are not read.
+     */
+    fun setsElsewhere(name: String, keywords: Collection<String>): Boolean {
+        val own = blocks.indexOfFirst { it.name == name }
+        fun sets(lines: List<String>) =
+            lines.any { line -> keyword(line)?.first.let { k -> keywords.any { equalsAscii(k, it) } } }
+        return sets(header) || blocks.withIndex().any { (i, b) ->
+            i != own && sets(b.lines) && (!equalsAscii(b.keyword, "Host") ||
+                arguments(b.value).orEmpty().any { it.equals(name, ignoreCase = true) || !Host.isValidName(it) })
+        }
+    }
+
+    /**
      * Replace the block named old by host, or add host when old is null.
      * New blocks go before wildcard Host and Match blocks so that their
      * options take precedence.

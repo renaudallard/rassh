@@ -49,6 +49,24 @@ class SshConfigTest {
     }
 
     @Test
+    fun findsOptionSetElsewhere() {
+        val keys = listOf("PubkeyAcceptedAlgorithms", "PubkeyAcceptedKeyTypes")
+        fun sets(text: String, name: String = "a") = SshConfig.parse(text.trimMargin()).setsElsewhere(name, keys)
+        val own = "|Host a\n|    PubkeyAcceptedAlgorithms +x\n"
+        assertFalse(sets(own))
+        assertFalse(sets(own + "|Host b c\n|    PubkeyAcceptedAlgorithms y\n"))
+        assertFalse(sets(own + "|Host *\n|    User r\n"))
+        assertFalse(sets("|# PubkeyAcceptedAlgorithms y\n$own"))
+        assertTrue(sets("|pubkeyacceptedkeytypes y\n$own"))
+        assertTrue(sets(own + "|Host *\n|    PubkeyAcceptedAlgorithms y\n"))
+        assertTrue(sets(own + "|Host b !c\n|    PubkeyAcceptedAlgorithms y\n"))
+        assertTrue(sets(own + "|Host b A\n|    PubkeyAcceptedAlgorithms y\n"))
+        assertTrue(sets(own + "|Match all\n|    PubkeyAcceptedAlgorithms y\n"))
+        assertTrue(sets(own + "|Host a\n|    PubkeyAcceptedAlgorithms y\n"))
+        assertFalse(sets(own, "b"))
+    }
+
+    @Test
     fun rewritesHost() {
         val config = SshConfig.parse(sample)
         val web = config.find("web")!!

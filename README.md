@@ -138,8 +138,10 @@ F-Droid nor on Google Play.
   keys made with older versions of rassh no longer load and must be
   generated again. OpenSSH does not offer mldsa87-p384 keys by default
   yet: saving a host with such a key adds `PubkeyAcceptedAlgorithms
-  +ssh-mldsa87-p384,ssh-mldsa87-p384-cert` to its block, unless it sets
-  `PubkeyAcceptedAlgorithms` itself. The server must accept them as well
+  +ssh-mldsa87-p384,ssh-mldsa87-p384-cert` to its block, unless the
+  config already sets `PubkeyAcceptedAlgorithms` for it, in its block,
+  above the first `Host`, or in a `Match` or pattern block. The server
+  must accept them as well
 - **File browser** - Browse files in the menu of a saved host: browse,
   download, upload, rename, delete files and empty folders and create
   folders over SFTP, through `ssh`, so the host's options, jump hosts

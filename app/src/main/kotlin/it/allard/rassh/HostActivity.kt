@@ -363,10 +363,11 @@ class HostActivity : Activity() {
             remoteForwards = lines(remote),
             dynamicForwards = lines(dynamic),
             other = lines(other).filter { it !in moved } + chosen.map { (c, v) -> Choices.line(c, v) } +
-                (if (restrict) listOf(ONLY_LINE) else emptyList()) + (if (tmux.isChecked) TMUX_LINES else emptyList()) +
-                acceptLine(key, lines(other)),
+                (if (restrict) listOf(ONLY_LINE) else emptyList()) + if (tmux.isChecked) TMUX_LINES else emptyList(),
         )
         config.put(original, host)
+        if (needsAccept(key, host.other) && !config.setsElsewhere(n, ACCEPT_KEYWORDS))
+            config.put(n, host.copy(other = host.other + ACCEPT_LINE))
         val text = config.toString()
         /* Before ssh checks it. */
         try {
@@ -425,14 +426,14 @@ class HostActivity : Activity() {
 
     /*
      * OpenSSH leaves mldsa87-p384 out of its defaults, ssh skips such a
-     * key without this line. Not added to a host naming the algorithms
-     * itself, ssh takes the first line.
+     * key without ACCEPT_LINE. Not added where the algorithms are named
+     * already: ssh takes the first line, and a + one would widen a list
+     * set below it.
      */
-    private fun acceptLine(key: String, other: List<String>): List<String> {
+    private fun needsAccept(key: String, other: List<String>): Boolean {
         val name = key.removePrefix("~/.ssh/")
-        if (name == key || !Keys.isValidName(name) || other.any { keyword(it) in ACCEPT_KEYWORDS }) return emptyList()
-        val type = Keys.publicKey(paths.sshDir, name)?.let { Keys.publicWords(it) }?.first()
-        return if (type == MLDSA87) listOf(ACCEPT_LINE) else emptyList()
+        if (name == key || !Keys.isValidName(name) || other.any { keyword(it) in ACCEPT_KEYWORDS }) return false
+        return Keys.publicKey(paths.sshDir, name)?.let { Keys.publicWords(it) }?.first() == MLDSA87
     }
 
     /* Write text, the config with host n saved, unless the file changed since it was read. */
