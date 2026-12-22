@@ -56,9 +56,15 @@ class TerminalActivity : Activity(), Session.Listener, SessionService.Listener {
         binding.service?.let { attach(it) }
     }
 
+    /*
+     * Shown again but not always resumed, a dialog of another app may
+     * still be over it. A screen above that shows the session keeps it.
+     */
     override fun onStart() {
         super.onStart()
         started = true
+        session?.let { if (it.listener == null) it.listener = this }
+        terminal.invalidate()
     }
 
     /* Another terminal screen may have taken the listener of this session, or it ended unseen. */

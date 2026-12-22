@@ -139,9 +139,15 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
         outState.putString(STATE_UPLOAD, uploading)
     }
 
+    /*
+     * Shown again but not always resumed, a dialog of another app may
+     * still be over it. A screen above that shows the session keeps it.
+     */
     override fun onStart() {
         super.onStart()
         started = true
+        session?.let { if (it.listener == null) it.listener = this }
+        terminal.invalidate()
     }
 
     /* The terminal screen may have taken the session on the way. */
