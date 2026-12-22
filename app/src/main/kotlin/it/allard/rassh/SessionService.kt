@@ -121,6 +121,8 @@ class SessionService : Service() {
 
     override fun onDestroy() {
         unregisterReceiver(screenOff)
+        /* The sessions closed here end later, which must not bring the notification back, see changed(). */
+        foreground = false
         for (s in _sessions) s.close()
         _sessions.clear()
         super.onDestroy()
