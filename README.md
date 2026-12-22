@@ -302,6 +302,11 @@ There is no PIN fallback.
   removed.
 - Removing or resetting the screen lock always destroys them. Resetting
   the key storage then also removes their public keys and certificates.
+- A vault file too damaged to be read stops exports, imports and the
+  protection of new keys. The app then offers to reset the key storage,
+  which deletes the keys for good. Their public keys and certificates
+  stay in `~/.ssh`, as their names are no longer known, and keep these
+  names from new keys and Append imports until removed there.
 - Private keys found in clear in `~/.ssh`, existing, generated or
   imported, are moved into the vault after a fingerprint, once a public
   key ssh can load sits next to them, which Create public key makes

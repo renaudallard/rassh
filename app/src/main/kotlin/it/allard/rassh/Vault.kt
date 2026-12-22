@@ -26,6 +26,9 @@ import javax.crypto.spec.SecretKeySpec
  * fingerprint. Names are in clear, removing a key needs no fingerprint.
  */
 class Vault(private val paths: Paths) {
+    /** The vault file does not read as one, trying again cannot help. */
+    class DamagedException(cause: Exception) : IOException("damaged vault", cause)
+
     class Entry(val name: String, val iv: ByteArray, val data: ByteArray)
 
     private val file = File(paths.sshDir, FILE)
@@ -73,7 +76,8 @@ class Vault(private val paths: Paths) {
 
     /**
      * Forget the Keystore key and every stored key, with the files that
-     * go with them: left, they would keep their names from new keys.
+     * go with them: left, they would keep their names from new keys. Those
+     * of a damaged vault stay, nothing tells the names it held.
      */
     fun reset() {
         val names = try {
@@ -229,9 +233,9 @@ class Vault(private val paths: Paths) {
             }
             return Pair(Pair(decode(o.getString("iv")), decode(o.getString("key"))), entries)
         } catch (e: JSONException) {
-            throw IOException("corrupt vault", e)
+            throw DamagedException(e)
         } catch (e: IllegalArgumentException) {
-            throw IOException("corrupt vault", e)
+            throw DamagedException(e)
         }
     }
 

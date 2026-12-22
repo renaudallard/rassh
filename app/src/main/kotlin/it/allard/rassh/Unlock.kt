@@ -128,12 +128,34 @@ fun Activity.unlessInvalidated(vault: Vault, failed: () -> Unit, then: (Cipher?)
 }
 
 /* closed is called once the dialog is gone. */
-private fun Activity.vaultInvalidated(vault: Vault, closed: () -> Unit = {}) {
+private fun Activity.vaultInvalidated(vault: Vault, closed: () -> Unit = {}) =
+    /* Not telling of keys lost when there were none, as after deleting them all. */
+    offerReset(if (holdsKeys(vault)) R.string.vault_invalidated else R.string.vault_invalidated_empty,
+        vault::reset, closed)
+
+/**
+ * Say that the names of the vault could not be read. A damaged one stops
+ * exports, imports and the protection of new keys until it is reset.
+ * One without its Keystore key is for setUpVault() to reset.
+ */
+fun Activity.vaultUnreadable(vault: Vault, e: IOException) {
+    if (e !is Vault.DamagedException || !vault.isSetUp) return toast(getString(R.string.vault_error, e.message))
+    offerReset(R.string.vault_damaged, {
+        /* Not one put back meanwhile, in the local shell for instance. */
+        try {
+            vault.names()
+        } catch (_: Vault.DamagedException) {
+            vault.reset()
+        } catch (_: IOException) {
+        }
+    })
+}
+
+private fun Activity.offerReset(message: Int, reset: () -> Unit, closed: () -> Unit = {}) {
     val dialog = AlertDialog.Builder(this)
-        /* Not telling of keys lost when there were none, as after deleting them all. */
-        .setMessage(if (holdsKeys(vault)) R.string.vault_invalidated else R.string.vault_invalidated_empty)
+        .setMessage(message)
         /* A new vault is set up from the main screen, see MainActivity.setUp(). */
-        .setPositiveButton(R.string.vault_reset) { _, _ -> vault.reset() }
+        .setPositiveButton(R.string.vault_reset) { _, _ -> reset() }
         .setNegativeButton(R.string.cancel, null)
         .show()
     /* closed() cleans up what the caller asked for, an export file for one. */

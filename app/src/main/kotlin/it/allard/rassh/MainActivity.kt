@@ -192,7 +192,7 @@ class MainActivity : Activity(), SessionService.Listener {
         val names = try {
             vault.names().also { toldVault = false }
         } catch (e: IOException) {
-            if (!toldVault) toast(getString(R.string.vault_error, e.message))
+            if (!toldVault) vaultUnreadable(vault, e)
             toldVault = true
             emptyList()
         }
