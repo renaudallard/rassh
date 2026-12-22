@@ -281,6 +281,7 @@
     <string name="about_text">rassh %1$s\n%2$s</string>
     <string name="cancel">Cancel</string>
     <string name="error_cannot_open">cannot open the file</string>
+    <string name="storage_ended">the app holding the file ended</string>
     <string name="error_too_large">the file is too large</string>
     <string name="error_not_pem">not a private key in PEM form</string>
     <string name="stopping">Stopping, Back disconnects</string>

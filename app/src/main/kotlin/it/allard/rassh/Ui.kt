@@ -6,6 +6,7 @@ import android.app.Application
 import android.app.Dialog
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.ContentProviderClient
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
@@ -18,6 +19,8 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.NetworkOnMainThreadException
 import android.os.OperationCanceledException
+import android.os.ParcelFileDescriptor
+import android.os.RemoteException
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.system.ErrnoException
@@ -240,11 +243,92 @@ val Throwable.reason: String
  */
 fun Context.isEmptyDocument(uri: Uri): Boolean =
     try {
-        contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {
-            it.moveToFirst() && !it.isNull(0) && it.getLong(0) == 0L
-        } == true
+        documentColumn(uri, OpenableColumns.SIZE) == "0"
     } catch (_: Exception) {
         false
+    }
+
+/*
+ * What the provider of uri tells of it in column, null when nothing. Not
+ * with ContentResolver.query(), which holds the provider as stable, see
+ * DocumentDescriptor.
+ */
+@Throws(IOException::class)
+fun Context.documentColumn(uri: Uri, column: String): String? =
+    try {
+        contentResolver.acquireUnstableContentProviderClient(uri)?.use { provider ->
+            provider.query(uri, arrayOf(column), null, null, null)?.use {
+                /* A provider may answer with other columns too. */
+                val i = it.getColumnIndex(column)
+                if (i >= 0 && it.moveToFirst()) it.getString(i) else null
+            }
+        }
+    } catch (e: RemoteException) {
+        throw IOException(getString(R.string.storage_ended), e)
+    }
+
+/*
+ * A document open. Its provider is held until it is closed, or Android
+ * could freeze or end the storage app in the middle of a transfer. Not
+ * as ContentResolver holds it, stable: Android then ends the app, with
+ * its sessions, along with a storage app that dies.
+ */
+private class DocumentDescriptor(fd: ParcelFileDescriptor, private val provider: ContentProviderClient,
+    private val uri: Uri, private val ended: String) : ParcelFileDescriptor(fd) {
+    /* Its input stream calls checkError() at the end then: a pipe also ends with the app writing into it. */
+    override fun canDetectErrors(): Boolean = super.canDetectErrors() || statSize < 0
+
+    override fun checkError() {
+        if (super.canDetectErrors()) super.checkError()
+        try {
+            if (statSize < 0) provider.getType(uri)
+        } catch (e: RemoteException) {
+            throw IOException(ended, e)
+        } catch (_: RuntimeException) {
+            /* Refused, but by an app still there. */
+        }
+    }
+
+    override fun close() {
+        try {
+            super.close()
+        } finally {
+            provider.close()
+        }
+    }
+}
+
+/* Open the document at uri, see DocumentDescriptor. */
+@Throws(IOException::class)
+fun Context.openDocument(uri: Uri, mode: String): AssetFileDescriptor {
+    val provider = contentResolver.acquireUnstableContentProviderClient(uri)
+    var opened: AssetFileDescriptor? = null
+    try {
+        val fd = provider?.openAssetFile(uri, mode) ?: throw IOException(getString(R.string.error_cannot_open))
+        opened = AssetFileDescriptor(DocumentDescriptor(fd.parcelFileDescriptor, provider, uri, getString(R.string.storage_ended)),
+            fd.startOffset, fd.declaredLength)
+        return opened
+    } catch (e: RemoteException) {
+        throw IOException(getString(R.string.storage_ended), e)
+    } finally {
+        if (opened == null) provider?.close()
+    }
+}
+
+/* Create a document in folder, null when its provider makes none. */
+@Throws(IOException::class)
+fun Context.createDocument(folder: Uri, type: String, name: String): Uri? =
+    contentResolver.acquireUnstableContentProviderClient(folder)?.use {
+        /*
+         * An app answering the folder picker with no document provider
+         * behind it gives no reply, which Android reads as a
+         * NullPointerException, which would end the app.
+         */
+        try {
+            DocumentsContract.createDocument(ContentResolver.wrap(it), folder, type, name)
+        } catch (_: NullPointerException) {
+            null
+        }
     }
 
 /*
@@ -264,7 +348,7 @@ fun wholeFile(afd: AssetFileDescriptor): Pair<Long, Long>? {
 
 /* The same for the document at uri, null as well when it cannot be opened. */
 fun Context.wholeFile(uri: Uri): Pair<Long, Long>? = try {
-    contentResolver.openAssetFileDescriptor(uri, "r")?.use { wholeFile(it) }
+    openDocument(uri, "r").use { wholeFile(it) }
 } catch (e: Exception) {
     if (!isFileError(e)) throw e
     null
@@ -273,7 +357,9 @@ fun Context.wholeFile(uri: Uri): Pair<Long, Long>? = try {
 /* Not every provider deletes, the file is then left as it is. */
 fun Context.deleteDocument(uri: Uri) {
     try {
-        DocumentsContract.deleteDocument(contentResolver, uri)
+        contentResolver.acquireUnstableContentProviderClient(uri)?.use {
+            DocumentsContract.deleteDocument(ContentResolver.wrap(it), uri)
+        }
     } catch (_: Exception) {
     }
 }

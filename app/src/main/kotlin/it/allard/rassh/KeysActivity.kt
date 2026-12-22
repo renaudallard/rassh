@@ -241,9 +241,7 @@ class KeysActivity : Activity() {
     /* Not on the main thread, the provider may be slow. */
     private fun displayName(uri: Uri): String =
         try {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0)?.let { Keys.safeName(it) } else null
-            }
+            documentColumn(uri, OpenableColumns.DISPLAY_NAME)?.let { Keys.safeName(it) }
         } catch (e: Exception) {
             if (!isFileError(e)) throw e
             null
@@ -278,8 +276,7 @@ class KeysActivity : Activity() {
                 /* Kept in a byte array, zeroed after use, never in a String. */
                 var key: ByteArray? = null
                 val failed = try {
-                    val read = contentResolver.openInputStream(uri)?.use { Keys.read(it) }
-                        ?: throw IOException(getString(R.string.error_cannot_open))
+                    val read = openDocument(uri, "r").createInputStream().use { Keys.read(it) }
                     try {
                         if (read.size > Keys.MAX_SIZE) throw IOException(getString(R.string.error_too_large))
                         /* Its PEM blocks alone, as an import of an export keeps them. */

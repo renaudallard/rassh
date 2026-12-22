@@ -678,8 +678,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                 c.download(remote, {
                     /* Only once it writes, a download failing before leaves the file and its record as they were. */
                     forgetDownloadsInto(uri, resumed)
-                    (append?.first ?: contentResolver.openOutputStream(uri, "wt") ?: throw IOException(getString(R.string.error_cannot_open)))
-                        .also { opened = true }
+                    (append?.first ?: openDocument(uri, "wt").createOutputStream()).also { opened = true }
                 }, append?.second ?: 0, progress)
                 /* Forgotten while still claimed: a host edited meanwhile would drop the record and the file. */
                 ended(host, resumed)
@@ -739,21 +738,10 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                             continue
                         }
                         sized(attrs.size ?: -1)
-                        /*
-                         * An app answering the folder picker with no document
-                         * provider behind it gives no reply, which Android
-                         * reads as a NullPointerException, which would end the app.
-                         */
-                        val doc = try {
-                            DocumentsContract.createDocument(contentResolver, folder, mimeType(name), name)
-                        } catch (_: NullPointerException) {
-                            null
-                        }?.takeIf(::isDocument) ?: throw IOException(getString(R.string.error_cannot_open))
+                        val doc = createDocument(folder, mimeType(name), name)?.takeIf(::isDocument)
+                            ?: throw IOException(getString(R.string.error_cannot_open))
                         try {
-                            c.download(remote, {
-                                contentResolver.openOutputStream(doc, "wt")
-                                    ?: throw IOException(getString(R.string.error_cannot_open))
-                            }, 0, progress)
+                            c.download(remote, { openDocument(doc, "wt").createOutputStream() }, 0, progress)
                         } catch (e: Exception) {
                             if (!isFileError(e)) throw e
                             deleteDocument(doc)
@@ -800,7 +788,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
     private fun openAppend(d: Resumable.Download): Pair<OutputStream, Long>? {
         if (d.length < 1 || d.length > d.size) return null
         val afd = try {
-            contentResolver.openAssetFileDescriptor(d.uri, "wa") ?: return null
+            openDocument(d.uri, "wa")
         } catch (e: Exception) {
             if (!isFileError(e)) throw e
             return null
@@ -838,7 +826,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
      * bytes hashed and may stop it, as during a transfer.
      */
     private fun samePrefix(uri: Uri, r: Resumable.Upload, progress: (Long) -> Boolean): Boolean {
-        val input = Hashing(contentResolver.openInputStream(uri) ?: return false)
+        val input = Hashing(openDocument(uri, "r").createInputStream())
         input.use {
             val buf = ByteArray(BUFFER_SIZE)
             while (it.count < r.sent) {
@@ -883,9 +871,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
 
     /* Names of the device files, made safe to use on the server. */
     private fun remoteName(uri: Uri): String {
-        val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-            if (it.moveToFirst()) it.getString(0) else null
-        }
+        val name = documentColumn(uri, OpenableColumns.DISPLAY_NAME)
         /*
          * Controls as well, a NUL for one, on which sftp-server ends the
          * connection, and what breaks or reorders a line, the names are shown
@@ -1001,8 +987,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                     length = -1
                     verified = false
                     start = -1
-                    val afd = contentResolver.openAssetFileDescriptor(uris[index], "r")
-                        ?: throw IOException(getString(R.string.error_cannot_open))
+                    val afd = openDocument(uris[index], "r")
                     /* The stream closes afd, whatever fails. */
                     Hashing(afd.createInputStream()).also { hashing = it }.use { input ->
                         val file = wholeFile(afd)
