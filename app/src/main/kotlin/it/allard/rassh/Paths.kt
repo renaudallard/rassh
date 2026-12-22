@@ -12,6 +12,8 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
 
 /** Where things live. $HOME is the app files directory. */
 class Paths(context: Context) {
@@ -74,27 +76,49 @@ class Paths(context: Context) {
      * writes back whole, see utf8().
      */
     @Throws(IOException::class)
-    fun textOf(file: File): String {
+    fun textOf(file: File): String = if (isThere(file)) utf8(bytesOf(file), file.name) else ""
+
+    /*
+     * Whether file, one of ~/.ssh, is there to read. After a chmod -R 600
+     * in the local shell the folder lacks its x bit and every file in it
+     * looks missing: its mode is put right first, or a save would replace
+     * them and an export leave them out.
+     */
+    @Throws(IOException::class)
+    fun isThere(file: File): Boolean {
+        if (file.isFile) return true
+        try {
+            if (sshDir.isDirectory) ensureSshDir()
+        } catch (_: ErrnoException) {
+            /* What stays hidden is refused below. */
+        }
         checkReachable(file)
-        return if (file.isFile) utf8(bytesOf(file), file.name) else ""
+        return file.isFile
     }
 
     /*
-     * A link the app cannot follow, into a storage card removed or no
-     * longer allowed for one, is not a missing file: written, the link
-     * would become a file of its own, the one it names left behind. One
-     * naming a file still to be made in a folder there is taken, as ssh
-     * would make it, but not through another link, which a write would
-     * replace instead.
+     * A file the app cannot look up is not a missing one. Nor is a link it
+     * cannot follow, into a storage card removed or no longer allowed for
+     * one: written, the link would become a file of its own, the one it
+     * names left behind. One naming a file still to be made in a folder
+     * there is taken, as ssh would make it, but not through another link,
+     * which a write would replace instead.
      */
     @Throws(IOException::class)
     private fun checkReachable(file: File) {
         val path = file.toPath()
-        if (!Files.isSymbolicLink(path) || Files.exists(path)) return
+        if (Files.exists(path)) return
+        if (!Files.isSymbolicLink(path)) {
+            if (isMissing(path)) return
+            throw UnreachableException("no access to ${file.name}")
+        }
         val target = linkTarget(file).toPath()
-        if (Files.isSymbolicLink(target) || !Files.isDirectory(target.parent ?: return))
-            throw UnreachableException(file.name)
+        if (!isMissing(target) || !Files.isDirectory(target.parent ?: return))
+            throw UnreachableException("${file.name} is a link the app cannot follow")
     }
+
+    /* Nothing has the name, not even a link, which is not said when the app has no access to its folder. */
+    private fun isMissing(path: Path): Boolean = Files.notExists(path, LinkOption.NOFOLLOW_LINKS)
 
     /* The file a link names, followed once: a missing one has no canonical path. */
     private fun linkTarget(file: File): File =
@@ -102,7 +126,7 @@ class Paths(context: Context) {
 
     /* The config as shown, decoded leniently: textOf() is for one written back. */
     @Throws(IOException::class)
-    fun readConfig(): SshConfig = SshConfig.parse(if (config.isFile) bytesOf(config).toString(Charsets.UTF_8) else "")
+    fun readConfig(): SshConfig = SshConfig.parse(if (isThere(config)) bytesOf(config).toString(Charsets.UTF_8) else "")
 
     /* Replace a config or known_hosts with text, see checkText(). */
     @Throws(IOException::class)
@@ -207,8 +231,8 @@ class Paths(context: Context) {
         }
     }
 
-    /** A file that is a link the app cannot follow, see checkReachable(). */
-    class UnreachableException(name: String) : IOException("$name is a link the app cannot follow")
+    /** A file the app cannot reach, see checkReachable(). */
+    class UnreachableException(message: String) : IOException(message)
 
     class NotUtf8Exception(name: String) : IOException("$name is not in UTF-8")
 }

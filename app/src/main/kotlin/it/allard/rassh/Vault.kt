@@ -221,7 +221,7 @@ class Vault(private val paths: Paths) {
     /* The sealed vault key as iv and ciphertext, and the entries. */
     @Throws(IOException::class)
     private fun load(): Pair<Pair<ByteArray, ByteArray>, List<Entry>>? {
-        if (!file.isFile) return null
+        if (!paths.isThere(file)) return null
         try {
             val o = JSONObject(Paths.bytesOf(file, Paths.MAX_FILE).toString(Charsets.UTF_8))
             if (o.getInt("version") != VERSION) throw IOException("unknown vault version")

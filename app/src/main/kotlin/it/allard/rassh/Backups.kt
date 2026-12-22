@@ -132,7 +132,7 @@ private fun Context.exportItems(paths: Paths, vault: Vault, key: ByteArray?): Li
     try {
         for (name in listOf(CONFIG, KNOWN_HOSTS)) {
             val f = File(paths.sshDir, name)
-            if (f.isFile) items.add(Backup.Item(Backup.FILE, name, Paths.bytesOf(f)))
+            if (paths.isThere(f)) items.add(Backup.Item(Backup.FILE, name, Paths.bytesOf(f)))
         }
         val sealed = vault.names()
         val names = Keys.list(paths.sshDir, vault)
@@ -147,7 +147,7 @@ private fun Context.exportItems(paths: Paths, vault: Vault, key: ByteArray?): Li
             if (!Keys.isPemKey(secret)) throw IOException(getString(R.string.export_not_key, name))
             for (suffix in Keys.suffixes(name, names)) {
                 val file = File(paths.sshDir, name + suffix)
-                if (file.isFile) items.add(Backup.Item(Backup.FILE, file.name, Paths.bytesOf(file, Paths.MAX_FILE)))
+                if (paths.isThere(file)) items.add(Backup.Item(Backup.FILE, file.name, Paths.bytesOf(file, Paths.MAX_FILE)))
             }
         }
         val prefs = getSharedPreferences(TerminalView.PREFS, Context.MODE_PRIVATE)

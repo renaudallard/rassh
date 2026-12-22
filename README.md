@@ -69,25 +69,27 @@ keys are encrypted and unlocked with it.
   `IgnoreUnknown` lets pass stops the others. Another host ssh refused
   already does not stop the change. A check is given up after 30 seconds
   on one host, as when a `Match exec` command does not end, and nothing
-  is saved then. A file changed during that check is
-  not overwritten, nor a host changed or deleted elsewhere since its
-  editor opened it. A config or `known_hosts` that is not UTF-8 is never
-  rewritten: saving, deleting or moving a host, renaming a key, removing
-  a changed host key or an Append import then stops with a message. One
-  that is a link is rewritten in the file it names, and one linking to
-  what the app cannot reach, a storage card removed for one, is neither
-  read nor written, but a changed host key is only offered for removal
-  from a `known_hosts` in `~/.ssh`. Neither is read when over 1 MiB,
-  which could take all the memory of the app, nor made so large by the
-  app, an import or a save for one, nor is a vault over 16 MiB. A host
-  with more than 16384 characters in one of the editor's fields, its
-  other options for one, is edited in the local shell, the fields being
-  that large at most. A checkbox attaches to the last tmux session or
-  starts one, with `RemoteCommand tmux a || tmux` and `RequestTTY yes`.
-  Another, under the identity file, makes `ssh` use only that key, and
-  those other blocks such as `Host *` name, with `IdentitiesOnly yes`,
-  without trying the other keys of the agent when the server refuses it.
-  Common options, such as `ServerAliveInterval`, `Compression`,
+  is saved then. A file changed during that check is not overwritten,
+  nor a host changed or deleted elsewhere since its editor opened it. A
+  `~/.ssh` left without its execute bit, by `chmod -R 600` for one,
+  which makes its files look missing, gets mode 700 back before they are
+  read. A config or `known_hosts` that is not UTF-8 is never rewritten:
+  saving, deleting or moving a host, renaming a key, removing a changed
+  host key or an Append import then stops with a message. One that is a
+  link is rewritten in the file it names, and one linking to what the
+  app cannot reach, a storage card removed for one, is neither read nor
+  written, but a changed host key is only offered for removal from a
+  `known_hosts` in `~/.ssh`. Neither is read when over 1 MiB, which
+  could take all the memory of the app, nor made so large by the app, an
+  import or a save for one, nor is a vault over 16 MiB. A host with more
+  than 16384 characters in one of the editor's fields, its other options
+  for one, is edited in the local shell, the fields being that large at
+  most. A checkbox attaches to the last tmux session or starts one, with
+  `RemoteCommand tmux a || tmux` and `RequestTTY yes`. Another, under
+  the identity file, makes `ssh` use only that key, and those other
+  blocks such as `Host *` name, with `IdentitiesOnly yes`, without
+  trying the other keys of the agent when the server refuses it. Common
+  options, such as `ServerAliveInterval`, `Compression`,
   `StrictHostKeyChecking` or `LogLevel`, have a list of values each.
   Left at Default, an option writes no line, and the value shown next to
   Default is what `ssh -G` gives the saved host without it, from its
@@ -391,8 +393,9 @@ phone that made it. Files read through `Include` and keys kept outside
 `~/.ssh` are not exported. A key named as early versions or the local
 shell allowed, with an `@` for instance, must be renamed first, and an
 export stops at a key holding no private key in PEM form, naming it, as
-no import would take it. A certificate or public key without its private
-key is left out.
+no import would take it, and at a config, `known_hosts` or public key
+that links to what the app cannot reach, rather than leave it out. A
+certificate or public key without its private key is left out.
 
 Import on the other phone first asks whether to append or replace, then
 reads the file, refusing it when one of its keys holds no private key in
