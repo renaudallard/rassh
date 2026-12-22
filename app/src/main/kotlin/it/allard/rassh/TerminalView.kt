@@ -252,6 +252,8 @@ class TerminalView(context: Context, attrs: AttributeSet?) : View(context, attrs
 
     init {
         updateMetrics()
+        /* It darkens the whole screen once a physical keyboard moved the focus, the cursor shows where typing goes. */
+        defaultFocusHighlightEnabled = false
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
