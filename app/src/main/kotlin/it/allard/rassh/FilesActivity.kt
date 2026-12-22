@@ -738,7 +738,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                             continue
                         }
                         sized(attrs.size ?: -1)
-                        val doc = createDocument(folder, mimeType(name), name)?.takeIf(::isDocument)
+                        val doc = createDocument(folder, mimeType(name), name)
                             ?: throw IOException(getString(R.string.error_cannot_open))
                         try {
                             c.download(remote, { openDocument(doc, "wt").createOutputStream() }, 0, progress)

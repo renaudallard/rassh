@@ -315,7 +315,11 @@ fun Context.openDocument(uri: Uri, mode: String): AssetFileDescriptor {
     }
 }
 
-/* Create a document in folder, null when its provider makes none. */
+/*
+ * Create a document in folder, null when its provider makes none. One of
+ * another provider is refused, a hostile storage app could name any file
+ * the app may write to, all those of shared storage with All files access.
+ */
 @Throws(IOException::class)
 fun Context.createDocument(folder: Uri, type: String, name: String): Uri? =
     contentResolver.acquireUnstableContentProviderClient(folder)?.use {
@@ -329,7 +333,7 @@ fun Context.createDocument(folder: Uri, type: String, name: String): Uri? =
         } catch (_: NullPointerException) {
             null
         }
-    }
+    }?.takeIf { isDocument(it) && it.authority == folder.authority }
 
 /*
  * The size and the time of the last change in ns of the file afd is,
