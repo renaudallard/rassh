@@ -20,6 +20,9 @@ import javax.crypto.Cipher
 /* The longest keys stay in the agent once loaded, in seconds. */
 private const val KEY_LIFETIME = 60
 
+private const val PREFS = "vault"
+private const val PREF_TOLD_NO_SENSOR = "told_no_sensor"
+
 /*
  * A fingerprint prompt is up. Android cancels it when another is shown,
  * as the screens would to protect keys when a dialog leading to it closes.
@@ -195,12 +198,18 @@ fun Activity.setUpVault(vault: Vault, done: () -> Unit) {
     if (vault.exists) return vaultInvalidated(vault)
     val biometric = strongBiometric()
     if (biometric != BiometricManager.BIOMETRIC_SUCCESS) {
+        /* Rarely anything the user can change: said until OK is tapped, not at each start. */
+        val noSensor = biometric == BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE
+        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (noSensor && prefs.getBoolean(PREF_TOLD_NO_SENSOR, false)) return
         AlertDialog.Builder(this)
             .setTitle(R.string.vault_title)
             /* No use asking for a fingerprint a phone without a strong sensor cannot take. */
             .setMessage(if (biometric == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) R.string.vault_no_biometric
                 else R.string.vault_no_sensor)
-            .setPositiveButton(android.R.string.ok, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                if (noSensor) prefs.edit().putBoolean(PREF_TOLD_NO_SENSOR, true).apply()
+            }
             .show()
         return
     }

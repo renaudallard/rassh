@@ -303,12 +303,14 @@ it, otherwise in the TEE, that only works after a strong biometric check
 and while the phone is unlocked.
 There is no PIN fallback.
 
-- Until a fingerprint is enrolled, keys stay in clear in `~/.ssh`, as on
-  a phone without a sensor Android rates strong. Once one is, at first
-  start or later, the app asks whether enrolling a new fingerprint
-  should destroy the keys. Destroying them stops someone who learns the
-  PIN from adding a finger to use them, at the cost of every stored key.
-  Android then destroys them too when every fingerprint is removed.
+- Until a fingerprint is enrolled and Android lets apps use it, keys
+  stay in clear in `~/.ssh`. The app says so at each start, or only until
+  OK is tapped when Android reports no sensor it rates strong. Once a
+  fingerprint can be used, at first start or later, the app asks whether
+  enrolling a new one should destroy the keys. Destroying them stops
+  someone who learns the PIN from adding a finger to use them, at the
+  cost of every stored key. Android then destroys them too when every
+  fingerprint is removed.
 - Removing or resetting the screen lock always destroys them. Resetting
   the key storage then also removes their public keys and certificates.
 - A vault file too damaged to be read stops exports, imports and the
