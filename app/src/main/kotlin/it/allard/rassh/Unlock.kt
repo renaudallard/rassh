@@ -20,6 +20,13 @@ import javax.crypto.Cipher
 /* The longest keys stay in the agent once loaded, in seconds. */
 private const val KEY_LIFETIME = 60
 
+/*
+ * A fingerprint prompt is up. Android cancels it when another is shown,
+ * as the screens would to protect keys when a dialog leading to it closes.
+ */
+var isPrompting = false
+    private set
+
 /**
  * Ask for a fingerprint, then call use with the vault key, zeroed
  * afterwards. failed is called when the user cancels or it fails,
@@ -62,6 +69,7 @@ fun Activity.withVaultKey(
     fun end(then: () -> Unit) {
         if (!finished) {
             finished = true
+            isPrompting = false
             then()
         }
     }
@@ -72,6 +80,7 @@ fun Activity.withVaultKey(
         .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
         .setNegativeButton(getString(R.string.cancel), mainExecutor) { _, _ -> fail() }
         .build()
+    isPrompting = true
     prompt.authenticate(BiometricPrompt.CryptoObject(cipher), CancellationSignal(), mainExecutor,
         object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -89,6 +98,7 @@ fun Activity.withVaultKey(
                     return fail()
                 }
                 finished = true
+                isPrompting = false
                 try {
                     use(key)
                 } finally {

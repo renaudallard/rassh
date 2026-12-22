@@ -94,7 +94,7 @@ class KeysActivity : Activity() {
     /* Move new keys into the vault, not asking twice for the same ones. */
     private fun protect() {
         /* Nothing goes into a vault it cannot read, protectKeys() would say so again. */
-        if (protecting || toldVault || protectClosed || !vault.isSetUp) return
+        if (protecting || toldVault || protectClosed || isPrompting || !vault.isSetUp) return
         val pending = Keys.plaintext(paths.sshDir).toSet()
         if (pending.isEmpty() || pending == declined) return
         protecting = true

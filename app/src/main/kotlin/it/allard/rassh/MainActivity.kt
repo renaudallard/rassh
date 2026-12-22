@@ -225,7 +225,7 @@ class MainActivity : Activity(), SessionService.Listener {
         toldNoBiometric = false
         askedSetUp = false
         /* Nothing goes into a vault it cannot read, protectKeys() would say so again. */
-        if (protecting || toldVault || protectClosed) return
+        if (protecting || toldVault || protectClosed || isPrompting) return
         val pending = Keys.plaintext(paths.sshDir).toSet()
         if (pending.isEmpty() || pending == declined) return
         protecting = true
