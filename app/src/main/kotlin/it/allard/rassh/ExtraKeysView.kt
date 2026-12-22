@@ -88,7 +88,9 @@ class ExtraKeysView(context: Context, attrs: AttributeSet?) : LinearLayout(conte
         v.text = label
         v.gravity = Gravity.CENTER
         v.typeface = Typeface.MONOSPACE
-        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        /* Smaller where a large text size would cut it. */
+        v.maxLines = 1
+        v.setAutoSizeTextTypeUniformWithConfiguration(6, 14, 1, TypedValue.COMPLEX_UNIT_SP)
         v.setTextColor(context.themeColor(android.R.attr.textColorPrimary))
         v.setBackgroundResource(R.drawable.key_background)
         v.isClickable = true
