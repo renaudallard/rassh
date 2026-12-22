@@ -186,6 +186,8 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
         val s = service.find(intent.getIntExtra(EXTRA_SESSION, -1), intent.getLongExtra(EXTRA_OPENED, -1))
         /* Only a session made for the browser has its pipes. */
         if (s == null || s.dataInput == null) {
+            /* Android ended the app behind the picker, and nothing comes of what was chosen there. */
+            if (pendingResult != null) toast(getString(R.string.session_gone))
             dropPending()
             finish()
             return
