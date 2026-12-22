@@ -943,7 +943,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
          */
         val safe = name?.map { if (it == '/' || it.isISOControl() || it in UNSHOWN) '_' else it }
             ?.joinToString("")?.trim()
-        /* Over 255 bytes no file system takes it, and a long one makes a request sftp-server refuses. */
+        /* Over 255 bytes most file systems refuse it, and a long one makes a request sftp-server refuses. */
         return if (safe.isNullOrEmpty() || safe == "." || safe == ".." || safe.toByteArray().size > 255) "upload" else safe
     }
 

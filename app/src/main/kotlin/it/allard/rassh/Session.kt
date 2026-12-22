@@ -180,7 +180,7 @@ class Session(
         offer(data)
     }
 
-    /** Queue data for the program, false when dropped, see write(). */
+    /** Queue data for the program, false when dropped as too much is waiting, see write(). */
     fun offer(data: ByteArray): Boolean {
         if (pending.addAndGet(data.size) > MAX_PENDING) {
             pending.addAndGet(-data.size)

@@ -281,13 +281,13 @@ class SshConfig private constructor(
      * plain(), with no bracket in a HostName or User, which have no use of
      * one. A ProxyJump hop keeps the slashes of an ssh:// URI, and its user
      * and host are no . or .. and start with no dash, the host of the last
-     * being %j. ssh takes the rest of a
-     * ProxyJump line past blanks and = as it is, up to a # and without the
-     * blanks C takes as such ending it, not its first word, see
-     * parse_jump() and rtrim() in misc.c: a no-break space stays. It puts
-     * a User there as written: the shell then expands a $ in it and takes
-     * a \ off, one starting it may make an option, one ending it joins the
-     * word after, so what is left must be plain too: .\. would be ..
+     * being %j. ssh takes the rest of a ProxyJump line past blanks and =
+     * as it is, up to a # and without the blanks C takes as such ending it,
+     * not its first word, see parse_jump() in readconf.c and rtrim() in
+     * misc.c: a no-break space stays. It puts a User there as written: the
+     * shell then expands a $ in it and takes a \ off, one starting it may
+     * make an option, one ending it joins the word after, so what is left
+     * must be plain too: .\. would be ..
      */
     private fun expandable(line: String): Boolean {
         val (key, value) = keyword(line) ?: return true

@@ -26,7 +26,7 @@ private const val MIN_PASSPHRASE = 12
 private const val CONFIG = "config"
 private const val KNOWN_HOSTS = "known_hosts"
 
-/* The other file ssh reads host keys from by default, only written by hand. */
+/* The other file ssh reads host keys from by default, it never adds one there. */
 private const val KNOWN_HOSTS2 = "known_hosts2"
 
 /**
@@ -331,7 +331,7 @@ private fun Activity.store(paths: Paths, vault: Vault, items: List<Backup.Item>,
     }) { key -> write(key) }
 }
 
-/* Returns the number of hosts and keys there are now. */
+/* Returns the number of hosts there are now and of keys the export held. */
 @Throws(IOException::class)
 private fun Context.replaceAll(paths: Paths, vault: Vault, key: ByteArray?, items: List<Backup.Item>,
     present: List<String>, seal: Boolean): Pair<Int, Int> {

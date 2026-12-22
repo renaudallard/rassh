@@ -178,8 +178,8 @@ object Keys {
     private val PEM = "-----BEGIN ".toByteArray()
 
     /**
-     * Whether data holds a private key in PEM form, which ssh reads past
-     * what lies outside its blocks, see pemOnly().
+     * Whether data holds a private key in PEM form, whatever lies outside
+     * its blocks, see pemOnly().
      */
     fun isPemKey(data: ByteArray): Boolean = pemBlocks(data, null) >= 0
 

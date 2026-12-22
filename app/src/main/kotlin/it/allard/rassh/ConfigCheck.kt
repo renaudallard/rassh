@@ -29,7 +29,7 @@ fun Context.refusedMessage(refusal: Pair<String, String>): String {
 private fun <T> withConfigFile(paths: Paths, text: String, use: (File) -> T): T {
     val file = File.createTempFile("config", ".check", paths.tmp)
     try {
-        /* Read once by ssh and deleted, it need not reach the disk. */
+        /* Deleted once ssh has read it, it need not reach the disk. */
         try {
             Os.chmod(file.path, "600".toInt(8))
         } catch (e: ErrnoException) {

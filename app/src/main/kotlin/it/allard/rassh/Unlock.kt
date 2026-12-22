@@ -225,9 +225,9 @@ fun Activity.setUpVault(vault: Vault, done: () -> Unit) {
 
 /*
  * Move the private keys left in clear in ~/.ssh into the vault, which
- * must be set up, those with a public key next to them and a name the
- * vault does not hold already. done is called when it finished, with
- * false if the fingerprint was refused or the keys could not be moved,
+ * must be set up, those Keys.movable() takes, but for one named as a
+ * different key of the vault. done is called when it finished, with
+ * false if the fingerprint was refused or keys could not be moved,
  * dismissed instead when the prompt was closed, see withVaultKey().
  */
 fun Activity.protectKeys(paths: Paths, vault: Vault, dismissed: () -> Unit, done: (Boolean) -> Unit) {
