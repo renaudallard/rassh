@@ -114,7 +114,7 @@ class SftpFakeTest {
     }
 
     /* A server answering every READDIR with count entries, never with the end. */
-    private fun endless(count: Int) = FakeServer { type, id, _ ->
+    private fun endless(count: Int, name: (Int) -> String) = FakeServer { type, id, _ ->
         when (type) {
             1 -> FakeServer.packet(2) { writeInt(3) }
             11 -> FakeServer.packet(102) { writeInt(id); with(FakeServer) { string("h") } }
@@ -123,7 +123,7 @@ class SftpFakeTest {
                 writeInt(count)
                 repeat(count) {
                     with(FakeServer) {
-                        string("f$it")
+                        string(name(it))
                         string("")
                     }
                     writeInt(0)
@@ -143,10 +143,47 @@ class SftpFakeTest {
     @Test(timeout = TIMEOUT)
     fun listEnds() {
         for ((count, error) in listOf(0 to "empty reply", 1000 to "too many files")) {
-            val fake = endless(count)
-            val client = SftpClient(fake.clientIn, fake.clientOut)
-            assertEquals(error, assertFailsWith<java.io.IOException> { client.list("/d") }.message)
+            /* Names the listing skips must not keep it going either. */
+            for (name in listOf<(Int) -> String>({ "f$it" }, { "" }, { "../f$it" })) {
+                val fake = endless(count, name)
+                val client = SftpClient(fake.clientIn, fake.clientOut)
+                assertEquals(error, assertFailsWith<java.io.IOException> { client.list("/d") }.message)
+            }
         }
+    }
+
+    @Test(timeout = TIMEOUT)
+    fun listSkipsNamesNoFileHas() {
+        val names = listOf(".", "..", "", "/", "../up", "a/b", "/etc/passwd", "f", "...", "a b", "-r")
+        var listed = false
+        val fake = FakeServer { type, id, _ ->
+            when {
+                type == 1 -> FakeServer.packet(2) { writeInt(3) }
+                type == 11 -> FakeServer.packet(102) { writeInt(id); with(FakeServer) { string("h") } }
+                type == 12 && !listed -> FakeServer.packet(104) {
+                    listed = true
+                    writeInt(id)
+                    writeInt(names.size)
+                    for (name in names) {
+                        with(FakeServer) {
+                            string(name)
+                            string("")
+                        }
+                        writeInt(0)
+                    }
+                }
+                else -> FakeServer.packet(101) {
+                    writeInt(id)
+                    writeInt(if (type == 12) SftpException.EOF else 0)
+                    with(FakeServer) {
+                        string("")
+                        string("")
+                    }
+                }
+            }
+        }
+        val client = SftpClient(fake.clientIn, fake.clientOut)
+        assertEquals(listOf("f", "...", "a b", "-r"), client.list("/d").map { it.name })
     }
 
     @Test(timeout = TIMEOUT)

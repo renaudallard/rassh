@@ -144,7 +144,7 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
         return found
     }
 
-    /** The entries of the directory path, without "." and "..". */
+    /** The entries of the directory path, without "." and "..", nor a name no file has. */
     @Synchronized
     @Throws(IOException::class)
     fun list(path: String): List<SftpEntry> = entries(handleOf(request(Writer(FXP_OPENDIR).string(path))))
@@ -187,6 +187,7 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
     /* The entries of the directory open as handle, which is closed. */
     private fun entries(handle: ByteArray): List<SftpEntry> {
         val entries = mutableListOf<SftpEntry>()
+        var seen = 0
         var chars = 0L
         val pending = ArrayDeque<Int>()
         try {
@@ -211,11 +212,13 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
                     /* The ls -l line, not used. */
                     r.body.skip()
                     val attrs = r.body.attrs()
-                    if (name != "." && name != "..") entries.add(SftpEntry(name, attrs))
+                    /* An empty name, or one with a slash, would name a file elsewhere: skipped, as OpenSSH's sftp does. */
+                    if (name.isNotEmpty() && '/' !in name && name != "." && name != "..") entries.add(SftpEntry(name, attrs))
                     chars += name.length
                 }
-                /* Nor may a listing that never ends take all the memory. */
-                if (entries.size > MAX_ENTRIES || chars > MAX_CHARS) throw IOException("too many files")
+                seen += count
+                /* Nor may a listing that never ends take all the memory, or go on when all of it is skipped. */
+                if (seen > MAX_ENTRIES || chars > MAX_CHARS) throw IOException("too many files")
             }
         } finally {
             if (!isBroken) {
