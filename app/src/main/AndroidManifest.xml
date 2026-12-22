@@ -50,7 +50,7 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- Not recreated, which would drop a key import still reading its file, assetsPaths for a new colour palette. -->
+        <!-- Not recreated, which would leave a key import still reading its file without its public key made, assetsPaths for a new colour palette. -->
         <activity
             android:name=".KeysActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode|fontScale|locale|layoutDirection|fontWeightAdjustment|colorMode|mcc|mnc|touchscreen|grammaticalGender|assetsPaths"
