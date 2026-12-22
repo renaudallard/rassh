@@ -197,8 +197,8 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
                 if (r.type == FXP_STATUS) {
                     val e = statusOf(r)
                     if (e.status != SftpException.EOF) throw e
-                    /* Past the end, the replies to the requests still due are not waited for. */
-                    dropped.addAll(pending)
+                    /* Past the end, the replies to the requests still due are not waited for, nor kept if already read. */
+                    for (id in pending) if (early.remove(id) == null) dropped.add(id)
                     pending.clear()
                     break
                 }

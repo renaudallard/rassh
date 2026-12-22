@@ -150,6 +150,34 @@ class SftpFakeTest {
     }
 
     @Test(timeout = TIMEOUT)
+    fun repliesReadEarlyAreNotKept() {
+        /* Eight READDIR are sent before the first reply is read: the end for the first one comes after the others. */
+        var first = 0
+        val fake = FakeServer { type, id, _ ->
+            when (type) {
+                1 -> FakeServer.packet(2) { writeInt(3) }
+                11 -> {
+                    first = id + 1
+                    FakeServer.packet(102) { writeInt(id); with(FakeServer) { string("h") } }
+                }
+                else -> FakeServer.packet(101) {
+                    writeInt(if (type == 12) first + (id - first + 1) % 8 else id)
+                    writeInt(if (type == 12) SftpException.EOF else 0)
+                    with(FakeServer) {
+                        string("")
+                        string("")
+                    }
+                }
+            }
+        }
+        val client = SftpClient(fake.clientIn, fake.clientOut)
+        repeat(3) { assertEquals(emptyList(), client.list("/d")) }
+        val early = SftpClient::class.java.getDeclaredField("early")
+        early.isAccessible = true
+        assertEquals(emptyMap<Int, Any>(), early.get(client))
+    }
+
+    @Test(timeout = TIMEOUT)
     fun fileGrowingAfterTheEnd() {
         var reads = 0
         val fake = FakeServer { type, id, _ ->
