@@ -252,16 +252,18 @@ class SshConfig private constructor(
      * reads the file it names for every host, its Match exec lines run.
      * Nor one whose values ssh puts in a Match exec command here hold what
      * the host editor refuses, a shell character for one, see expandable(),
-     * or whose name, %n, and %h or %k without them, is not plain().
-     * Returns the names added.
+     * or whose name, %n, and %h or %k without them, is not plain(). The
+     * other blocks of its name are left out with it, the host would come in
+     * cut short. Returns the names added.
      */
     fun addMissing(other: SshConfig, reached: Collection<String> = emptyList()): List<String> {
-        val added = other.blocks.filter { b ->
+        val refused = other.blocks.filter { b ->
             b.name?.let { name ->
-                plain(name) && !isUsed(name) && reached.none { it.equals(name, ignoreCase = true) }
-            } == true &&
-                b.lines.none { equalsAscii(keyword(it)?.first, "Include") } && b.lines.all { expandable(it) }
-        }
+                !plain(name) || isUsed(name) || reached.any { it.equals(name, ignoreCase = true) } ||
+                    b.lines.any { equalsAscii(keyword(it)?.first, "Include") || !expandable(it) }
+            } == true
+        }.map { it.name }.toSet()
+        val added = other.blocks.filter { it.isHost && it.name !in refused }
         if (added.isEmpty()) return emptyList()
         val at = blocks.indexOfFirst { !it.isHost }.let { if (it < 0) blocks.size else it }
         headerApart(at)

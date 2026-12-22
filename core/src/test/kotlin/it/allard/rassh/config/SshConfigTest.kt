@@ -364,6 +364,16 @@ class SshConfigTest {
     }
 
     @Test
+    fun addsNoHostCutShort() {
+        val config = SshConfig.parse("Host web\n")
+        val other = SshConfig.parse("Host a\n  HostName x\nHost pi\n  User u\nHost a\n  ProxyJump j;id\n" +
+            "Host b\n  Include y\nHost pi\n  Port 22\nHost b\n  HostName z\n")
+        assertEquals(listOf("pi"), config.addMissing(other))
+        assertEquals(listOf("web", "pi"), config.names)
+        assertEquals("Host web\n\nHost pi\n  User u\n\nHost pi\n  Port 22\n", config.toString())
+    }
+
+    @Test
     fun addsNoBlockNamedWithATilde() {
         /* ssh puts the name in %n, and in %h and %k when no HostName or HostKeyAlias is set. */
         val config = SshConfig.parse("Host web\n")
