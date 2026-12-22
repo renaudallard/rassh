@@ -331,7 +331,9 @@ There is no PIN fallback.
   renamed. Nor can a key be given a name starting with a dot, or ending
   in `.pub` or `-cert`, those of the files that go with a key: one found
   named so, but for `-cert`, is not listed. A key that is a link stays
-  in clear, the file it names would be left behind.
+  in clear, the file it names would be left behind. A key may come after
+  text, as `openssl` writes for one out of a PKCS#12 file, but not one
+  in OpenSSH's own form, which ssh then refuses: it is not listed.
 - Connecting, the file browser, `sftp` and `scp` ask for the fingerprint
   whenever the vault holds keys, then `ssh-add` loads the keys through
   pipes into an agent started for that connection alone, so the

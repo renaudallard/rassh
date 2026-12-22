@@ -95,16 +95,15 @@ object Keys {
      * A PEM file holding a private key, its BEGIN line within MAX_SIZE,
      * the most the key screen takes, after the EC parameters openssl
      * writes first for one or certificates: a public key or a certificate
-     * alone is not one. Only that much is read, any big file may sit in
-     * ~/.ssh, and only the start of one not in PEM form.
+     * alone is not one. Text may come first, as openssl writes for a key
+     * out of a PKCS#12 file. The key must then be whole, the text may only
+     * be about keys, and not in OpenSSH's own form, which ssh takes from
+     * the first byte alone. Only that much is read, any big file may sit
+     * in ~/.ssh.
      */
     private fun isPrivateKey(file: File): Boolean {
         val head = try {
-            file.inputStream().use { input ->
-                if (!isPem(input.readNBytes(PEM.size))) return false
-                val rest = input.readNBytes(MAX_SIZE - PEM.size)
-                (PEM + rest).also { rest.fill(0) }
-            }
+            file.inputStream().use { read(it) }
         } catch (_: IOException) {
             return false
         }
@@ -114,9 +113,11 @@ object Keys {
                 var end = start
                 while (end < head.size && head[end] != '\n'.code.toByte()) end++
                 /* Only BEGIN lines become text, the rest is the key. */
-                if (head[start] == '-'.code.toByte()) {
+                if (isPem(head, start)) {
                     val line = String(head, start, end - start, Charsets.ISO_8859_1).removeSuffix("\r").trim()
-                    if (BEGIN.matchEntire(line)?.groupValues?.get(1)?.endsWith("PRIVATE KEY") == true) return true
+                    val label = BEGIN.matchEntire(line)?.groupValues?.get(1)
+                    if (label?.endsWith("PRIVATE KEY") == true)
+                        return isPem(head, 0) || label != "OPENSSH PRIVATE KEY" && head.size <= MAX_SIZE && isPemKey(head)
                 }
                 start = end + 1
             }
@@ -170,8 +171,9 @@ object Keys {
 
     private val PUBLIC_LINE = Regex("""(ssh|ecdsa|sk)-[a-z0-9@.-]+[ \t]+[A-Za-z0-9+/]+=*([ \t][^\n]*)?""")
 
-    /** Whether data starts as a private key file does. */
-    fun isPem(data: ByteArray): Boolean = data.size >= PEM.size && PEM.indices.all { data[it] == PEM[it] }
+    /* Whether a BEGIN line starts at start in data. */
+    private fun isPem(data: ByteArray, start: Int): Boolean =
+        data.size - start >= PEM.size && PEM.indices.all { data[start + it] == PEM[it] }
 
     private val PEM = "-----BEGIN ".toByteArray()
 
