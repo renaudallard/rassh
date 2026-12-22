@@ -492,8 +492,9 @@ native/build.sh
 from cdn.openbsd.org, checks their SHA-256 and builds them for
 `arm64-v8a`, or for the ABIs given as arguments: `x86_64` for an
 emulator, which no release includes. The programs go to
-`app/src/main/jniLibs`, and their license files, shown in the About
-dialog, to `app/src/main/assets/licenses`.
+`app/src/main/jniLibs`, in place of those of any earlier build, and
+their license files, shown in the About dialog, to
+`app/src/main/assets/licenses`.
 
 The core tests include a fuzz test feeding the terminal random text,
 controls and escape sequences, 200 runs by default. A failure names the

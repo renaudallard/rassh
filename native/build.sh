@@ -148,6 +148,14 @@ for abi in "$@"; do
 	build_abi "$abi"
 done
 
+# Gradle packages every ABI it finds, one left by another build is older.
+for dir in "$jnilibs"/*; do
+	case " $* " in
+	*" ${dir##*/} "*) ;;
+	*) rm -rf "$dir" ;;
+	esac
+done
+
 mkdir -p "$assets"
 cp "$work/$1/openssh/LICENCE" "$assets/openssh.txt"
 cp "$work/$1/libressl/COPYING" "$assets/libressl.txt"
