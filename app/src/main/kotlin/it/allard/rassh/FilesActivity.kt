@@ -547,11 +547,16 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
      * before, as the folders among them, which are skipped.
      */
     private fun downloadAll(picked: List<SftpEntry>, dir: String) {
-        val c = client() ?: return
+        client() ?: return
         val one = picked.singleOrNull()
         if (one != null) {
-            val p = path(dir, one.name)
-            run({ c.stat(p) }) { if (it.isFile) download(one, dir) else toast(getString(R.string.not_a_file)) }
+            /*
+             * At once, an answer of the server could come after another
+             * download was asked for. What a link leads to, or a type left
+             * out of the listing, is seen in saveTo().
+             */
+            val other = one.attrs.permissions != null && !one.attrs.isFile && !one.attrs.isLink
+            if (other) toast(getString(R.string.not_a_file)) else download(one, dir)
             return
         }
         /* Not a plural: two entries or more come here, and Russian for one takes 21 as one. */
@@ -608,6 +613,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data == null || !onlyDocuments(data)) {
+            if (requestCode == REQUEST_DOWNLOAD) downloading = null
             if (requestCode == REQUEST_DOWNLOAD_ALL) downloadingAll = null
             return
         }
@@ -662,6 +668,8 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                 if (resumed != null && resumed.length >= 0 && wholeFile(uri) != Pair(resumed.length, resumed.modified))
                     throw IOException(getString(R.string.resume_changed))
                 val attrs = c.stat(remote)
+                /* What a link leads to is only known here, a folder for one. */
+                if (attrs.permissions != null && !attrs.isFile) throw IOException(getString(R.string.not_a_file))
                 sized(attrs.size ?: -1)
                 started = Resumable.Download(remote, uri, attrs.size ?: -1, attrs.mtime)
                 /* Changed on the server since, it is another file: downloaded again. */
