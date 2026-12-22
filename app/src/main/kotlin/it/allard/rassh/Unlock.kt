@@ -178,10 +178,12 @@ private fun holdsKeys(vault: Vault): Boolean = try {
     true
 }
 
+/* Whether the vault can be used, BIOMETRIC_SUCCESS once a strong biometric is enrolled. */
+private fun Context.strongBiometric(): Int =
+    getSystemService(BiometricManager::class.java).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+
 /** A strong biometric is enrolled, the vault can be used. */
-fun Context.hasStrongBiometric(): Boolean =
-    getSystemService(BiometricManager::class.java).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
-        BiometricManager.BIOMETRIC_SUCCESS
+fun Context.hasStrongBiometric(): Boolean = strongBiometric() == BiometricManager.BIOMETRIC_SUCCESS
 
 /**
  * Create the Keystore key, asking first whether a new fingerprint
@@ -191,10 +193,13 @@ fun Activity.setUpVault(vault: Vault, done: () -> Unit) {
     if (vault.isSetUp) return done()
     /* A new Keystore key could never read the keys left by the old one. */
     if (vault.exists) return vaultInvalidated(vault)
-    if (!hasStrongBiometric()) {
+    val biometric = strongBiometric()
+    if (biometric != BiometricManager.BIOMETRIC_SUCCESS) {
         AlertDialog.Builder(this)
             .setTitle(R.string.vault_title)
-            .setMessage(R.string.vault_no_biometric)
+            /* No use asking for a fingerprint a phone without a strong sensor cannot take. */
+            .setMessage(if (biometric == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) R.string.vault_no_biometric
+                else R.string.vault_no_sensor)
             .setPositiveButton(android.R.string.ok, null)
             .show()
         return
