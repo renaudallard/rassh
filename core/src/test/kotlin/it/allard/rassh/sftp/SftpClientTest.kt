@@ -5,6 +5,12 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.nio.file.FileVisitResult
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.attribute.BasicFileAttributes
 import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -26,10 +32,27 @@ class SftpClientTest {
     fun start() {
         if (System.getenv("CI") != null) assertTrue(server.canExecute(), "no ${server.path}")
         assumeTrue(server.canExecute())
-        dir.deleteRecursively()
+        deleteTree(dir.toPath())
         dir.mkdirs()
         process = ProcessBuilder(server.path).directory(dir).start()
         sftp = SftpClient(process.inputStream, process.outputStream)
+    }
+
+    /* A link goes itself, never what it names, as File.deleteRecursively() would have it. */
+    private fun deleteTree(top: Path) {
+        if (!Files.exists(top, LinkOption.NOFOLLOW_LINKS)) return
+        Files.walkFileTree(top, object : SimpleFileVisitor<Path>() {
+            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                Files.delete(file)
+                return FileVisitResult.CONTINUE
+            }
+
+            override fun postVisitDirectory(dir: Path, e: IOException?): FileVisitResult {
+                if (e != null) throw e
+                Files.delete(dir)
+                return FileVisitResult.CONTINUE
+            }
+        })
     }
 
     @AfterTest
@@ -37,7 +60,7 @@ class SftpClientTest {
         if (!::sftp.isInitialized) return
         sftp.close()
         process.waitFor()
-        dir.deleteRecursively()
+        deleteTree(dir.toPath())
     }
 
     @Test
@@ -240,7 +263,7 @@ class SftpClientTest {
     @Test
     fun uploadThroughLink() {
         File(dir, "target").writeText("old")
-        java.nio.file.Files.createSymbolicLink(File(dir, "link").toPath(), File(dir, "target").toPath())
+        Files.createSymbolicLink(File(dir, "link").toPath(), File(dir, "target").toPath())
         sftp.upload(ByteArrayInputStream("new".toByteArray()), "$dir/link")
         assertEquals("new", File(dir, "target").readText())
         assertTrue(sftp.lstat("$dir/link").isLink)
@@ -249,7 +272,7 @@ class SftpClientTest {
     @Test
     fun uploadNotReplacing() {
         File(dir, "old").writeText("old")
-        java.nio.file.Files.createSymbolicLink(File(dir, "dangling").toPath(), File(dir, "none").toPath())
+        Files.createSymbolicLink(File(dir, "dangling").toPath(), File(dir, "none").toPath())
         for (name in listOf("old", "dangling"))
             assertFailsWith<IOException> { sftp.upload(ByteArrayInputStream("new".toByteArray()), "$dir/$name", false) }
         assertEquals("old", File(dir, "old").readText())
