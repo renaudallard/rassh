@@ -27,8 +27,8 @@ import kotlin.concurrent.thread
 /** Edit a Host block of ~/.ssh/config. */
 class HostActivity : Activity() {
     private lateinit var paths: Paths
-    /* A save waiting for ssh to check the file. */
-    private var checking = false
+    /* Shown while a save waits for ssh to check the file. */
+    private var checking: AlertDialog? = null
     private var original: String? = null
     /* The host as the editor read it, to tell a change made elsewhere since, a deletion for one. */
     private var loaded: String? = null
@@ -272,7 +272,7 @@ class HostActivity : Activity() {
         e.text.split('\n').map { SshConfig.trimOption(it) }.filter { it.isNotEmpty() }
 
     private fun save() {
-        if (checking) return
+        if (checking?.isShowing == true) return
         val n = name.text.toString().trim()
         val h = hostName.text.toString().trim()
         val p = port.text.toString().trim()
@@ -384,9 +384,12 @@ class HostActivity : Activity() {
         val names = checkedNames(config, listOf(n))
         /* Its old name stays in the ProxyJump of other hosts, see jumpingThrough(), web for Web too. */
         val renamed = original?.takeIf { it != n }
-        checking = true
-        /* One ssh -G for each host, a long config takes a while. */
-        actionBar?.setSubtitle(R.string.config_checking)
+        /*
+         * One ssh -G for each host, a long config takes a while: over the
+         * fields, what would be typed in them meanwhile would be lost.
+         */
+        val dialog = busy(R.string.config_checking)
+        checking = dialog
         /* ssh may run Match exec, not on the UI thread. */
         thread(name = "check-config") {
             var refused: Pair<String, String>? = null
@@ -400,9 +403,9 @@ class HostActivity : Activity() {
                 failed = e.reason
             }
             runOnUiThread {
-                checking = false
-                if (isDestroyed) return@runOnUiThread
-                actionBar?.subtitle = null
+                /* Closed with Back, which calls the save off, or with the screen. */
+                if (!dialog.isShowing) return@runOnUiThread
+                dialog.dismiss()
                 if (failed != null) {
                     toast(getString(R.string.config_check_failed, failed))
                     return@runOnUiThread

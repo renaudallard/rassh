@@ -108,8 +108,7 @@ fun Activity.sayInFull(message: String) {
 
 /*
  * A dialog telling that title runs, to dismiss once it ends, closed with
- * the screen as well. Back closes it, what runs goes on and still says
- * how it ended.
+ * the screen as well. Back closes it, what runs goes on.
  */
 fun Activity.busy(title: Int): AlertDialog {
     val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
