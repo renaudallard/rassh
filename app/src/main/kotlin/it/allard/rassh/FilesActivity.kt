@@ -310,8 +310,23 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
     /* Hidden, it takes the keyboard it may have opened for a password along. */
     private fun showTerminal(show: Boolean) {
         terminal.visibility = if (show) View.VISIBLE else View.GONE
-        if (show) terminal.refit()
-        if (!show) window.insetsController?.hide(WindowInsets.Type.ime())
+        if (show) {
+            terminal.refit()
+            if (hasWindowFocus()) terminal.requestFocus()
+        } else {
+            window.insetsController?.hide(WindowInsets.Type.ime())
+        }
+    }
+
+    /*
+     * The terminal has the focus while shown, for the keys of a physical
+     * keyboard. Taken only once the window has it, or Android opens the
+     * keyboard on the screen along with the browser, as it still does on
+     * the way back from another app.
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) terminal.post { terminal.requestFocus() }
     }
 
     /* An entry listed, with the lines of its row. */
