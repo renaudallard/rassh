@@ -321,7 +321,9 @@ There is no PIN fallback.
 - Connecting, the file browser, `sftp` and `scp` ask for the fingerprint
   whenever the vault holds keys, then `ssh-add` loads the keys through
   pipes into an agent started for that connection alone, so the
-  decrypted keys never touch the disk. `ssh` removes them from it as
+  decrypted keys never touch the disk. Keys with a passphrase of their
+  own come last: while `ssh-add` asks for it, no key without one is left
+  waiting. `ssh` removes them from it as
   soon as it is logged in, through `LocalCommand`, which then takes the
   place of one set for the host, with `PermitLocalCommand` turned on:
   with `EnableEscapeCommandline` set, `!` then runs a local command from
@@ -330,10 +332,10 @@ There is no PIN fallback.
   does not log in itself, or a failed login, they leave it 60 seconds
   after the fingerprint, or when the screen turns off, and the agent ends
   with the connection. A login that takes longer, such as one waiting on
-  a new host key to be confirmed, goes on without them. The Cancel button
-  of the prompt, or an error such as too many attempts, connects without
-  them, for password logins, while closing it with Back, leaving the app
-  or turning the screen off connects nothing.
+  a passphrase or a new host key to be confirmed, goes on without them.
+  The Cancel button of the prompt, or an error such as too many
+  attempts, connects without them, for password logins, while closing it
+  with Back, leaving the app or turning the screen off connects nothing.
 
 Public keys stay in clear next to the vault. For an `IdentityFile` whose
 private key is gone, `ssh` takes the public key next to it and finds the

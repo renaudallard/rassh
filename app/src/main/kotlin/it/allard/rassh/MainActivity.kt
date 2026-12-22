@@ -471,9 +471,9 @@ class MainActivity : Activity(), SessionService.Listener {
                 return@withVaultKey
             }
             try {
-                start(service, l, SHELL, withAgent(paths, clearAfterLogin(l.argv), names), pipes)
+                start(service, l, SHELL, withAgent(paths, clearAfterLogin(l.argv), pipes.map { it.first }), pipes.map { it.second })
             } finally {
-                pipes.forEach { it.close() }
+                pipes.forEach { it.second.close() }
             }
         }
     }

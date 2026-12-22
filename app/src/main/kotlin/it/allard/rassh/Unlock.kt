@@ -313,32 +313,36 @@ fun rewriteIdentities(paths: Paths, files: Map<String, String>, certificates: Bo
 }
 
 /**
- * Pipes holding the named keys, descriptors 3 and up of the program,
- * which ssh-add opens through links named after the keys, see
- * withAgent(). The write ends are filled and closed, the caller closes
- * the read ends.
+ * Pipes holding the named keys, each with its name, descriptors 3 and
+ * up of the program, which ssh-add opens through links named after the
+ * keys, see withAgent(). The write ends are filled and closed, the
+ * caller closes the read ends.
+ *
+ * The keys with a passphrase come last: ssh-add stops at each to ask for
+ * it, as long as nobody answers, and what is still in the pipes then is
+ * out of reach of KEY_LIFETIME and clearAgents().
  */
 @Throws(IOException::class)
-fun keyPipes(vault: Vault, dataKey: ByteArray, names: List<String>): List<ParcelFileDescriptor> {
+fun keyPipes(vault: Vault, dataKey: ByteArray, names: List<String>): List<Pair<String, ParcelFileDescriptor>> {
     if (names.size > Keys.MAX_COUNT) throw IOException("more than ${Keys.MAX_COUNT} keys")
-    val pipes = mutableListOf<ParcelFileDescriptor>()
+    val pipes = mutableListOf<Pair<String, ParcelFileDescriptor>>()
     try {
         /* Decrypted first, from one reading of the vault, so that a failure leaves no pipe end open. */
         val secrets = vault.readAll(dataKey, names)
         try {
-            for (secret in secrets) {
+            for ((name, secret) in names.zip(secrets).sortedBy { Keys.isEncrypted(it.second) }) {
                 val p = ParcelFileDescriptor.createPipe()
-                pipes.add(p[0])
+                pipes.add(name to p[0])
                 ParcelFileDescriptor.AutoCloseOutputStream(p[1]).use { it.write(secret) }
             }
         } finally {
             secrets.forEach { it.fill(0) }
         }
     } catch (e: GeneralSecurityException) {
-        pipes.forEach { it.close() }
+        pipes.forEach { it.second.close() }
         throw IOException(e)
     } catch (e: IOException) {
-        pipes.forEach { it.close() }
+        pipes.forEach { it.second.close() }
         throw e
     }
     return pipes

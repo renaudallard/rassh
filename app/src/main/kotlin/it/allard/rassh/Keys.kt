@@ -169,6 +169,24 @@ object Keys {
      */
     fun isPemKey(data: ByteArray): Boolean = pemBlocks(data, null) >= 0
 
+    /*
+     * Whether ssh-add asks for a passphrase to load data: a private key
+     * of OpenSSH with a cipher, of PKCS#8 sealed as a whole, or of the
+     * older form with a header saying so. Read in place, data is secret.
+     */
+    fun isEncrypted(data: ByteArray): Boolean =
+        if (holds(data, OPENSSH)) !holds(data, OPENSSH_CLEAR) else ENCRYPTED.any { holds(data, it) }
+
+    private fun holds(data: ByteArray, text: ByteArray): Boolean =
+        (0..data.size - text.size).any { i -> text.indices.all { data[i + it] == text[it] } }
+
+    private val OPENSSH = "-----BEGIN OPENSSH PRIVATE KEY-----".toByteArray()
+
+    /* How the base64 of an OpenSSH key without a passphrase starts: openssh-key-v1, a NUL and the cipher none. */
+    private val OPENSSH_CLEAR = "b3BlbnNzaC1rZXktdjEAAAAABG5vbmUA".toByteArray()
+
+    private val ENCRYPTED = listOf("-----BEGIN ENCRYPTED PRIVATE KEY-----", "Proc-Type: 4,ENCRYPTED").map { it.toByteArray() }
+
     /**
      * The PEM blocks of data alone, each line without the blanks around
      * it, when one holds a private key: what ssh reads of a key file. No
