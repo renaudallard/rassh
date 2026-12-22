@@ -380,8 +380,8 @@ class TerminalView(context: Context, attrs: AttributeSet?) : View(context, attrs
     private fun drawCursor(canvas: Canvas, base: Int, n: Int, cursorX: Int, y: Int) {
         if (cursorX >= n) return
         /* On a wide character, the cursor covers both its cells, as in xterm. */
-        val x = if (cursorX > 0 && shownText[base + cursorX] == TerminalRow.WIDE_TAIL) cursorX - 1 else cursorX
-        val cells = if (x + 1 < n && shownText[base + x + 1] == TerminalRow.WIDE_TAIL) 2 else 1
+        val x = if (isTail(base, n, cursorX)) cursorX - 1 else cursorX
+        val cells = if (isTail(base, n, x + 1)) 2 else 1
         val left = x * cellWidth
         val top = (y * cellHeight).toFloat()
         /*
@@ -403,14 +403,21 @@ class TerminalView(context: Context, attrs: AttributeSet?) : View(context, attrs
         }
     }
 
+    /* Whether cell x of the n of a shown row from base is the right half of a wide character. */
+    private fun isTail(base: Int, n: Int, x: Int): Boolean =
+        x in 1 until n && shownText[base + x] == TerminalRow.WIDE_TAIL
+
     private fun drawSelection(canvas: Canvas, columns: Int, rows: Int) {
         val (sx, sy, ex, ey) = selection()
         setPaint(selectionColor, 0)
         for (r in 0 until rows) {
             val y = r - scrollOffset
             if (y < sy || y > ey) continue
-            val from = if (y == sy) sx else 0
-            val to = if (y == ey) ex + 1 else columns
+            var from = if (y == sy) sx else 0
+            var to = if (y == ey) ex + 1 else columns
+            /* All of a wide character at either end, as it is copied. */
+            if (isTail(r * columns, shownLength[r], from)) from--
+            if (isTail(r * columns, shownLength[r], to)) to++
             val top = (r * cellHeight).toFloat()
             canvas.drawRect(from * cellWidth, top, to * cellWidth, top + cellHeight, paint)
         }
