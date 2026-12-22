@@ -281,10 +281,10 @@ from the other. It needs Android 13 or newer on an `arm64-v8a` device.
 | Hide overlays | Hiding the windows of apps allowed to display over other apps while rassh shows, where a faint prompt could lead taps onto Delete or a host key removal. Screen dimmers, chat heads or a recorder's controls drawn that way go as well, on the whole display, until rassh leaves the screen |
 | All files access | Reading and writing your files with sftp, scp and the local shell, asked each time sftp or scp starts without it, which can go on in the app's private directory instead |
 
-On Android 17 hosts on the LAN (RFC 1918, CGNAT and link-local addresses)
-cannot be reached without the local network permission. Hosts reached
-through a VPN or the mobile network, and port forwards on 127.0.0.1, do
-not need it.
+On Android 17 hosts on the LAN (RFC 1918, CGNAT and link-local addresses,
+and IPv6 ones with the prefix of the phone's own there) cannot be reached
+without the local network permission. Hosts reached through a VPN or the
+mobile network, and port forwards on 127.0.0.1, do not need it.
 
 Local and dynamic forwards listen on 127.0.0.1 and ::1 unless a bind
 address or `GatewayPorts` says otherwise, and Android shares those
@@ -339,16 +339,17 @@ There is no PIN fallback.
   pipes into an agent started for that connection alone, so the
   decrypted keys never touch the disk. Keys with a passphrase of their
   own come last: while `ssh-add` asks for it, no key without one is left
-  waiting. `ssh` removes them from it as
-  soon as it is logged in, through `LocalCommand`, which then takes the
-  place of one set for the host, with `PermitLocalCommand` turned on:
-  with `EnableEscapeCommandline` set, `!` then runs a local command from
-  the `~C` command line as well. Otherwise, with `scp`, `sftp`, an
-  `ssh` or the file browser reusing a `ControlMaster` connection, which
-  does not log in itself, or a failed login, they leave it 60 seconds
-  after the fingerprint, or when the screen turns off, and the agent ends
-  with the connection. A login that takes longer, such as one waiting on
-  a passphrase or a new host key to be confirmed, goes on without them.
+  waiting. `ssh` removes them from it as soon as it is logged in,
+  through `LocalCommand`, which then takes the place of one set for the
+  host, with `PermitLocalCommand` turned on: with
+  `EnableEscapeCommandline` set, `!` then runs a local command from the
+  `~C` command line as well. Otherwise, with `scp`, `sftp`, an `ssh` or
+  the file browser reusing a `ControlMaster` connection, which does not
+  log in itself, or a failed login, they leave it 60 seconds after the
+  fingerprint, one with a passphrase of its own 60 seconds after that
+  was typed, or when the screen turns off, and the agent ends with the
+  connection. A login that takes longer, such as one waiting on a
+  passphrase or a new host key to be confirmed, goes on without them.
   The Cancel button of the prompt, or an error such as too many
   attempts, connects without them, for password logins, while closing it
   with Back, leaving the app or turning the screen off connects nothing.
