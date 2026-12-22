@@ -86,7 +86,7 @@ class HostActivity : Activity() {
         val config = try {
             paths.readConfig()
         } catch (e: IOException) {
-            toast(getString(R.string.config_read_failed, e.message))
+            toast(getString(R.string.config_read_failed, e.reason))
             finish()
             return
         }
@@ -279,7 +279,7 @@ class HostActivity : Activity() {
         val read = try {
             paths.textOf(paths.config)
         } catch (e: IOException) {
-            toast(getString(R.string.config_failed, e.message))
+            toast(getString(R.string.config_failed, e.reason))
             return
         }
         val config = SshConfig.parse(read)
@@ -372,7 +372,7 @@ class HostActivity : Activity() {
         try {
             Paths.checkText(paths.config.name, text)
         } catch (e: IOException) {
-            toast(getString(R.string.config_failed, e.message))
+            toast(getString(R.string.config_failed, e.reason))
             return
         }
         /* The host saved first, ssh's message is most likely about it. */
@@ -392,7 +392,7 @@ class HostActivity : Activity() {
                 refused = configRefusal(paths, text, names, read, listOf(n))
                 if (refused == null && renamed != null) through = jumpingThrough(paths, read, renamed)
             } catch (e: IOException) {
-                failed = e.message
+                failed = e.reason
             }
             runOnUiThread {
                 checking = false
@@ -440,10 +440,10 @@ class HostActivity : Activity() {
             val edited = n != original || signature(SshConfig.parse(text).find(n)) != loaded
             if (edited) original?.let { thread(name = "drop-resume") { applicationContext.dropResumable(it) } }
         } catch (e: IOException) {
-            toast(getString(R.string.config_failed, e.message))
+            toast(getString(R.string.config_failed, e.reason))
             return
         } catch (e: ErrnoException) {
-            toast(getString(R.string.config_failed, e.message))
+            toast(getString(R.string.config_failed, e.reason))
             return
         }
         finish()

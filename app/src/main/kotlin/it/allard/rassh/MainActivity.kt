@@ -97,7 +97,7 @@ class MainActivity : Activity(), SessionService.Listener {
         try {
             paths.ensureSshDir()
         } catch (e: ErrnoException) {
-            toast(getString(R.string.ssh_dir_failed, e.message))
+            toast(getString(R.string.ssh_dir_failed, e.reason))
         }
         Keys.removeLeftovers(paths.sshDir)
 
@@ -207,10 +207,10 @@ class MainActivity : Activity(), SessionService.Listener {
                 keyNamesDone = Pair(names, paths.config.lastModified())
             }
         } catch (e: IOException) {
-            if (!toldConfig) toast(getString(R.string.config_failed, e.message))
+            if (!toldConfig) toast(getString(R.string.config_failed, e.reason))
             toldConfig = true
         } catch (e: ErrnoException) {
-            if (!toldConfig) toast(getString(R.string.config_failed, e.message))
+            if (!toldConfig) toast(getString(R.string.config_failed, e.reason))
             toldConfig = true
         }
         if (!vault.isSetUp) {
@@ -255,7 +255,7 @@ class MainActivity : Activity(), SessionService.Listener {
         hosts = try {
             paths.readConfig().hosts
         } catch (e: IOException) {
-            toast(getString(R.string.config_read_failed, e.message))
+            toast(getString(R.string.config_read_failed, e.reason))
             emptyList()
         }
         held = -1
@@ -357,7 +357,7 @@ class MainActivity : Activity(), SessionService.Listener {
             if (config.move(name, to)) paths.writeText(paths.config, config.toString())
             else sayInFull(getString(R.string.move_refused, name))
         } catch (e: IOException) {
-            toast(getString(R.string.config_failed, e.message))
+            toast(getString(R.string.config_failed, e.reason))
         }
         loadHosts()
     }
@@ -438,7 +438,7 @@ class MainActivity : Activity(), SessionService.Listener {
         val names = try {
             vault.names()
         } catch (e: IOException) {
-            toast(getString(R.string.vault_error, e.message))
+            toast(getString(R.string.vault_error, e.reason))
             emptyList()
         }
         /* Not once the screen is gone, its dialog dismissed then, see dismissWithScreen(). */
@@ -468,7 +468,7 @@ class MainActivity : Activity(), SessionService.Listener {
                 keyPipes(vault, key, names)
             } catch (e: IOException) {
                 /* Connect anyway, like when the fingerprint is refused. */
-                toast(getString(R.string.vault_error, e.message))
+                toast(getString(R.string.vault_error, e.reason))
                 start(service, l, l.path, l.argv, emptyList())
                 return@withVaultKey
             }
@@ -499,7 +499,7 @@ class MainActivity : Activity(), SessionService.Listener {
             }
             service.start(l.title, path, argv, l.cwd, pipes.map { it.fd }.toIntArray(), l.server, l.browse, target)
         } catch (e: IOException) {
-            toast(getString(R.string.start_failed, l.argv[0], e.message))
+            toast(getString(R.string.start_failed, l.argv[0], e.reason))
             return false
         }
         val screen = if (l.browse) FilesActivity::class.java else TerminalActivity::class.java
@@ -618,7 +618,7 @@ class MainActivity : Activity(), SessionService.Listener {
             val through = try {
                 jumpingThrough(paths, paths.textOf(paths.config), name)
             } catch (e: IOException) {
-                failed = e.message
+                failed = e.reason
                 emptyList()
             }
             runOnUiThread {
@@ -647,7 +647,7 @@ class MainActivity : Activity(), SessionService.Listener {
                     /* A transfer cut short goes with the host, the provider may be slow. */
                     thread(name = "drop-resume") { applicationContext.dropResumable(name) }
                 } catch (e: IOException) {
-                    toast(getString(R.string.config_failed, e.message))
+                    toast(getString(R.string.config_failed, e.reason))
                 }
                 loadHosts()
             }
@@ -661,14 +661,14 @@ class MainActivity : Activity(), SessionService.Listener {
             val ssh = try {
                 runProgram(paths.ssh, listOf("ssh", "-V"), paths.env, paths.home.path)
             } catch (e: IOException) {
-                getString(R.string.start_failed, "ssh", e.message)
+                getString(R.string.start_failed, "ssh", e.reason)
             }
             val licenses = try {
                 assets.list("licenses").orEmpty().sorted().joinToString("\n\n") { name ->
                     assets.open("licenses/$name").bufferedReader().use { it.readText() }
                 }
             } catch (e: IOException) {
-                e.message.orEmpty()
+                e.reason
             }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread

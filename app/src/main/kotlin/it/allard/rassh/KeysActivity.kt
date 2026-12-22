@@ -167,10 +167,10 @@ class KeysActivity : Activity() {
             paths.ensureSshDir()
             service.start(name, path, argv)
         } catch (e: IOException) {
-            toast(getString(R.string.start_failed, argv[0], e.message))
+            toast(getString(R.string.start_failed, argv[0], e.reason))
             return
         } catch (e: ErrnoException) {
-            toast(getString(R.string.start_failed, argv[0], e.message))
+            toast(getString(R.string.start_failed, argv[0], e.reason))
             return
         }
         startActivity(Intent(this, TerminalActivity::class.java).forSession(session))
@@ -290,7 +290,7 @@ class KeysActivity : Activity() {
                     null
                 } catch (e: Exception) {
                     if (!isFileError(e)) throw e
-                    e.message
+                    e.reason
                 }
                 /*
                  * Written on the UI thread, where the app writes every file of
@@ -301,9 +301,9 @@ class KeysActivity : Activity() {
                         if (failed == null) storeKey(n, key ?: throw IOException(getString(R.string.error_cannot_open)))
                         failed
                     } catch (e: ErrnoException) {
-                        e.message
+                        e.reason
                     } catch (e: IOException) {
-                        e.message
+                        e.reason
                     } finally {
                         key?.fill(0)
                     }
@@ -425,7 +425,7 @@ class KeysActivity : Activity() {
             try {
                 paths.textOf(paths.config)
             } catch (e: IOException) {
-                toast(getString(R.string.config_failed, e.message))
+                toast(getString(R.string.config_failed, e.reason))
                 return@setOnClickListener
             }
             dialog.dismiss()
@@ -465,9 +465,9 @@ class KeysActivity : Activity() {
                 vault.rename(key, from, to)
                 null
             } catch (e: IOException) {
-                getString(R.string.vault_error, e.message)
+                getString(R.string.vault_error, e.reason)
             } catch (e: GeneralSecurityException) {
-                getString(R.string.vault_error, e.message)
+                getString(R.string.vault_error, e.reason)
             }
         }
         if (error != null) {
@@ -479,9 +479,9 @@ class KeysActivity : Activity() {
         try {
             rewriteIdentities(paths, mapOf(from to to) + suffixes.associate { from + it to to + it })
         } catch (e: IOException) {
-            toast(getString(R.string.config_failed, e.message))
+            toast(getString(R.string.config_failed, e.reason))
         } catch (e: ErrnoException) {
-            toast(getString(R.string.config_failed, e.message))
+            toast(getString(R.string.config_failed, e.reason))
         }
         load()
     }
@@ -500,7 +500,7 @@ class KeysActivity : Activity() {
             try {
                 vault.remove(name)
             } catch (e: IOException) {
-                toast(getString(R.string.vault_error, e.message))
+                toast(getString(R.string.vault_error, e.reason))
                 return
             }
         }

@@ -157,7 +157,7 @@ fun Activity.offerNewHostKey(paths: Paths, session: Session) {
             known to known.files.associateWith { keyLines(paths, known.name, it) }.filterValues { it.isNotEmpty() }
         } catch (e: IOException) {
             /* ssh's own lines, naming what it refused in the config for one. */
-            runOnUiThread { sayInFull(getString(R.string.host_key_failed, e.message)) }
+            runOnUiThread { sayInFull(getString(R.string.host_key_failed, e.reason)) }
             return@thread
         }
         /*
@@ -204,7 +204,7 @@ fun Activity.offerNewHostKey(paths: Paths, session: Session) {
                     try {
                         for ((file, lines) in edits) editLines(paths, file, lines)
                     } catch (e: IOException) {
-                        toast(getString(R.string.host_key_remove_failed, e.message))
+                        toast(getString(R.string.host_key_remove_failed, e.reason))
                         return@setPositiveButton
                     }
                     if (left) sayInFull(getString(R.string.host_key_removed_shared, known.name)) else toast(getString(removed))

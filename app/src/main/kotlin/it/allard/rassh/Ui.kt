@@ -228,6 +228,14 @@ fun isFileError(e: Exception): Boolean =
         e is OperationCanceledException || e is BadParcelableException || e is NetworkOnMainThreadException
 
 /*
+ * What to tell of a failure. A provider, a cipher or the Keystore may
+ * throw without a message, which is no reason to say "null", nor to take
+ * it for a success.
+ */
+val Throwable.reason: String
+    get() = message ?: cause?.message ?: toString()
+
+/*
  * A document the picker made to save into is empty, an existing one
  * picked to be replaced may not be: it is only removed once written to.
  */

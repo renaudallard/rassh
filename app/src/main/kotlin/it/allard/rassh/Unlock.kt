@@ -60,7 +60,7 @@ fun Activity.withVaultKey(
         return
     } catch (e: Exception) {
         if (!isVaultError(e)) throw e
-        toast(getString(R.string.vault_error, e.message))
+        toast(getString(R.string.vault_error, e.reason))
         failed()
         return
     }
@@ -89,7 +89,7 @@ fun Activity.withVaultKey(
                     vault.dataKey(authenticated)
                 } catch (e: Exception) {
                     if (!isVaultError(e)) throw e
-                    toast(getString(R.string.vault_error, e.message))
+                    toast(getString(R.string.vault_error, e.reason))
                     return fail()
                 }
                 finished = true
@@ -141,7 +141,7 @@ private fun Activity.vaultInvalidated(vault: Vault, closed: () -> Unit = {}) =
  * One without its Keystore key is for setUpVault() to reset.
  */
 fun Activity.vaultUnreadable(vault: Vault, e: IOException) {
-    if (e !is Vault.DamagedException || !vault.isSetUp) return toast(getString(R.string.vault_error, e.message))
+    if (e !is Vault.DamagedException || !vault.isSetUp) return toast(getString(R.string.vault_error, e.reason))
     offerReset(R.string.vault_damaged, {
         /* Not one put back meanwhile, in the local shell for instance. */
         try {
@@ -162,7 +162,7 @@ private fun Activity.offerReset(message: Int, reset: () -> Unit, closed: () -> U
                 reset()
             } catch (e: Exception) {
                 if (!isVaultError(e)) throw e
-                toast(getString(R.string.vault_error, e.message))
+                toast(getString(R.string.vault_error, e.reason))
             }
         }
         .setNegativeButton(R.string.cancel, null)
@@ -209,7 +209,7 @@ fun Activity.setUpVault(vault: Vault, done: () -> Unit) {
             vault.setUp(invalidate)
         } catch (e: Exception) {
             if (!isVaultError(e)) throw e
-            toast(getString(R.string.vault_error, e.message))
+            toast(getString(R.string.vault_error, e.reason))
             return
         }
         done()
@@ -234,7 +234,7 @@ fun Activity.protectKeys(paths: Paths, vault: Vault, dismissed: () -> Unit, done
     val stored = try {
         vault.names().toSet()
     } catch (e: IOException) {
-        toast(getString(R.string.vault_error, e.message))
+        toast(getString(R.string.vault_error, e.reason))
         return done(false)
     }
     val (taken, fresh) = Keys.movable(paths.sshDir).partition { it in stored }
@@ -282,10 +282,10 @@ fun Activity.protectKeys(paths: Paths, vault: Vault, dismissed: () -> Unit, done
             moved.addAll(adding.map { it.first })
         } catch (e: IOException) {
             /* Like a refusal, not to ask again at once for the same keys. */
-            toast(getString(R.string.vault_error, e.message))
+            toast(getString(R.string.vault_error, e.reason))
             return@withVaultKey done(false)
         } catch (e: GeneralSecurityException) {
-            toast(getString(R.string.vault_error, e.message))
+            toast(getString(R.string.vault_error, e.reason))
             return@withVaultKey done(false)
         } finally {
             adding.forEach { it.second.fill(0) }

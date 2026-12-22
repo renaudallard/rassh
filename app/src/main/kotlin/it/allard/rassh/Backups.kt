@@ -44,7 +44,7 @@ fun Activity.exportTo(uri: Uri, paths: Paths, vault: Vault) {
         vault.names()
     } catch (e: IOException) {
         discard()
-        toast(getString(R.string.vault_error, e.message))
+        toast(getString(R.string.vault_error, e.reason))
         return
     }
     /*
@@ -84,7 +84,7 @@ fun Activity.exportTo(uri: Uri, paths: Paths, vault: Vault) {
                 pass.fill('\u0000')
                 discard()
                 /* A key an import would refuse is named, with what to do. */
-                sayInFull(getString(R.string.export_failed, e.message))
+                sayInFull(getString(R.string.export_failed, e.reason))
                 return
             }
             /* Sealing takes a while, the passphrase is stretched for it. */
@@ -101,7 +101,7 @@ fun Activity.exportTo(uri: Uri, paths: Paths, vault: Vault) {
                 } catch (e: Exception) {
                     if (!isFileError(e)) throw e
                     if (opened) deleteDocument(uri) else discard()
-                    e.message
+                    e.reason
                 } finally {
                     items.forEach { it.data.fill(0) }
                     pass.fill('\u0000')
@@ -219,7 +219,7 @@ private fun Activity.readExport(uri: Uri, paths: Paths, vault: Vault, replace: B
                 getString(R.string.wrong_passphrase)
             } catch (e: Exception) {
                 if (!isFileError(e)) throw e
-                e.message
+                e.reason
             } finally {
                 pass.fill('\u0000')
             }
@@ -297,7 +297,7 @@ private fun Activity.store(paths: Paths, vault: Vault, items: List<Backup.Item>,
         Keys.list(paths.sshDir, vault) + if (replace) emptyList() else inUse()
     } catch (e: IOException) {
         zero()
-        toast(getString(R.string.vault_error, e.message))
+        toast(getString(R.string.vault_error, e.reason))
         return
     }
     /* Without a vault, as before a fingerprint is enrolled, keys come in clear. */
@@ -311,9 +311,9 @@ private fun Activity.store(paths: Paths, vault: Vault, items: List<Backup.Item>,
             toast(getString(R.string.imported, hosts, keys))
         } catch (e: IOException) {
             /* What to do comes last, try again for one. */
-            sayInFull(getString(R.string.restore_failed, e.message))
+            sayInFull(getString(R.string.restore_failed, e.reason))
         } catch (e: ErrnoException) {
-            sayInFull(getString(R.string.restore_failed, e.message))
+            sayInFull(getString(R.string.restore_failed, e.reason))
         } finally {
             zero()
         }

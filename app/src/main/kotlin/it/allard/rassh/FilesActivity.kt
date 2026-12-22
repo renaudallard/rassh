@@ -234,7 +234,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
              * the browser connecting with nothing to do.
              */
             failed(e)
-            if (e !is SftpCancelledException) status.text = getString(R.string.files_failed, e.message)
+            if (e !is SftpCancelledException) status.text = getString(R.string.files_failed, e.reason)
         }) { start ->
             home = start
             /* Uploads still go there when it cannot be listed, a drop folder for one. */
@@ -342,7 +342,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                 listing = emptyList()
                 entries = emptyList()
                 pathView.text = shownName(path)
-                status.text = getString(R.string.files_failed, e.message)
+                status.text = getString(R.string.files_failed, e.reason)
                 adapter.items = emptyList()
             }
         }) { (dir, found, shown) ->
@@ -753,13 +753,13 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                         }
                         saved++
                     } catch (e: SftpException) {
-                        refused.add(name + ": " + e.message)
+                        refused.add(name + ": " + e.reason)
                     }
                 }
             } catch (e: Exception) {
                 /* Stopped, or the connection or the folder failed. */
                 if (!isFileError(e)) throw e
-                if (e !is SftpCancelledException) failure = e.message
+                if (e !is SftpCancelledException) failure = e.reason
             } finally {
                 if (kept) doneWith(listOf(tree), true)
             }
@@ -1107,7 +1107,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                         try {
                             remove(c, e, dir)
                         } catch (x: SftpException) {
-                            refused.add(shownName(e.name) + ": " + x.message)
+                            refused.add(shownName(e.name) + ": " + x.reason)
                         }
                     }
                 }, true) {
@@ -1219,7 +1219,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
             status.setText(R.string.files_not_connected)
             dropPending()
         }
-        toast(getString(R.string.files_failed, e.message))
+        toast(getString(R.string.files_failed, e.reason))
     }
 
     /*
