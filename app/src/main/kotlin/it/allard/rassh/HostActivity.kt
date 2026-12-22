@@ -350,10 +350,15 @@ class HostActivity : Activity() {
         /*
          * A comment loaded with the host that the file no longer holds there
          * went to a block added below it once it was read again: not written
-         * back, it would be there twice.
+         * back, it would be there twice. One added there by hand since stays,
+         * after the closest line above it that is still an option here.
          */
         val now = saved?.other.orEmpty()
-        val moved = loadedComments.orEmpty().filter { it !in now }
+        val known = loadedComments.orEmpty()
+        val rest = lines(other).filter { it in now || it !in known }.toMutableList()
+        for ((i, line) in now.withIndex())
+            if (isComment(line) && line !in known)
+                rest.add(rest.indexOf(now.take(i).lastOrNull { it in rest }) + 1, line)
         val host = Host(
             name = n,
             hostName = h,
@@ -363,7 +368,7 @@ class HostActivity : Activity() {
             localForwards = lines(local),
             remoteForwards = lines(remote),
             dynamicForwards = lines(dynamic),
-            other = lines(other).filter { it !in moved } + chosen.map { (c, v) -> Choices.line(c, v) } +
+            other = rest + chosen.map { (c, v) -> Choices.line(c, v) } +
                 (if (restrict) listOf(ONLY_LINE) else emptyList()) + if (tmux.isChecked) TMUX_LINES else emptyList(),
         )
         config.put(original, host)
