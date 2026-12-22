@@ -442,8 +442,10 @@ yet:
   `ProxyCommand`, is not seen. ssh checks the result first, as when
   saving one, and nothing is imported if it refuses it: a host relying
   on a global `IgnoreUnknown` line left out would make it refuse them
-  all. A host added whose key has the name of one already there uses
-  that one, not the key of the file.
+  all. Nor is anything when the config or `known_hosts` changed
+  meanwhile, or when a file cannot be written. A host added whose key
+  has the name of one already there uses that one, not the key of the
+  file.
 - Replace puts the whole `~/.ssh/config`, `known_hosts`, the keys and
   the font size of the file in place of yours. All are written before
   any takes its place, so that a failure, on a full disk for one, leaves

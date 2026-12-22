@@ -421,22 +421,21 @@ private fun merge(paths: Paths, items: List<Backup.Item>): Merged? {
 private fun Context.append(paths: Paths, vault: Vault, key: ByteArray?, items: List<Backup.Item>,
     present: List<String>, seal: Boolean, merged: Merged?, here: KnownHere?): Pair<Int, Int> {
     val dir = paths.sshDir
-    val configFile = File(dir, CONFIG)
-    /* What ssh checked was made from it. */
-    if (merged != null && paths.textOf(configFile) != merged.read)
-        throw IOException(getString(R.string.import_config_changed))
+    val knownFile = File(dir, KNOWN_HOSTS)
+    /* What ssh and ssh-keygen checked was made from them. */
+    fun checkUnchanged() {
+        if (merged != null && paths.textOf(paths.config) != merged.read ||
+            here != null && paths.textOf(knownFile) != here.read)
+            throw IOException(getString(R.string.import_config_changed))
+    }
+    checkUnchanged()
     paths.ensureSshDir()
     /* As on the key screen, a lone public key or certificate keeps its name. */
     val keys = items.filter { it.type == Backup.KEY && !Keys.isTaken(dir, it.name, present) }
     /* Checked and read first, not to stop with only part of the file added. */
     if (vault.names().size + keys.count { sealable(items, it, seal) } > Keys.MAX_COUNT)
         throw IOException("at most ${Keys.MAX_COUNT} keys")
-    val knownFile = File(dir, KNOWN_HOSTS)
-    /* What ssh-keygen looked in, as for the config. */
-    if (here != null && paths.textOf(knownFile) != here.read)
-        throw IOException(getString(R.string.import_config_changed))
     val hosts = merged?.added?.size ?: 0
-    val configText = merged?.text
     val knownText = here?.let { known ->
         val text = known.read
         val lines = knownLines(text).toSet()
@@ -450,45 +449,27 @@ private fun Context.append(paths: Paths, vault: Vault, key: ByteArray?, items: L
         if (missing.isEmpty()) null else start + missing.joinToString("\n", postfix = "\n")
     }
     /* Merged and checked before anything is written. */
-    for ((name, text) in listOf(CONFIG to configText, KNOWN_HOSTS to knownText))
-        if (text != null) Paths.checkText(name, text)
+    val texts = listOf(paths.config to merged?.text, knownFile to knownText)
+        .mapNotNull { (file, text) -> text?.let { file to it } }
+    for ((file, text) in texts) Paths.checkText(file.name, text)
     val names = present + keys.map { it.name }
-    /*
-     * Into the vault or in clear, see sealable(), the vault in one write
-     * once the stray files of their names went: a key must not end up
-     * paired with the public key of another.
-     */
-    for (item in keys) dropStrayFiles(paths, items, item.name, names)
     val sealed = keys.filter { sealable(items, it, seal) }
+    val suffixed = keys.flatMap { item -> Keys.suffixes(item.name, names).map { item.name + it } }.toSet()
+    val written = keys - sealed.toSet() + items.filter { it.type == Backup.FILE && it.name in suffixed }
     /*
-     * The files first, the vault last, their names being free: a write
-     * failing, on a full disk for one, then leaves no key in the vault or
-     * public key without the rest, which a new import would skip as there
-     * already. What was written goes again.
+     * All or nothing: of a key in the vault or a public key without the
+     * rest, a new import would skip what is missing as there already.
      */
-    val written = mutableListOf<File>()
-    fun write(name: String, data: ByteArray) {
-        val file = File(dir, name)
-        paths.writePrivate(file, data)
-        written.add(file)
-    }
-    try {
-        for (item in keys) {
-            if (item !in sealed) write(item.name, item.data)
-            for (suffix in Keys.suffixes(item.name, names))
-                items.find { it.type == Backup.FILE && it.name == item.name + suffix }?.let { write(it.name, it.data) }
-        }
+    paths.writeAll(written.map { File(dir, it.name) to it.data } + texts.map { (file, text) -> file to text.toByteArray() }) {
+        /* Again, a session may have added a host key while the files were written. */
+        checkUnchanged()
         if (sealed.isNotEmpty()) vault.addAll(key ?: throw IOException("keys locked"), sealed.map { it.name to it.data })
-    } catch (e: IOException) {
-        written.forEach { it.delete() }
-        throw e
     }
-    configText?.let { paths.writeText(configFile, it) }
-    knownText?.let { paths.writeText(knownFile, it) }
+    for (item in keys) dropStrayFiles(paths, items, item.name, names)
     val prefs = getSharedPreferences(TerminalView.PREFS, Context.MODE_PRIVATE)
     for (item in items.filter { it.type == Backup.SETTING })
         if (!prefs.contains(item.name)) putSetting(item)
-    keyNamesAfter(paths, keys.filter { sealable(items, it, seal) }.map { it.name })
+    keyNamesAfter(paths, sealed.map { it.name })
     return Pair(hosts, keys.size)
 }
 
