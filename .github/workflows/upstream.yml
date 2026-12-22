@@ -19,6 +19,7 @@ jobs:
           persist-credentials: false
 
       # Opens one issue per new release, never again once it is closed.
+      # One of the same title by anyone else does not count.
       - name: Compare with the latest releases
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,6 +46,7 @@ jobs:
               [ "$newest" = "$2" ] && return 0
               title="Update $1 to $3"
               found=$(gh issue list --state all --limit 100 \
+                  --app github-actions \
                   --search "\"$title\" in:title" --json title \
                   --jq ".[] | select(.title == \"$title\") | .title")
               if [ -n "$found" ]; then
