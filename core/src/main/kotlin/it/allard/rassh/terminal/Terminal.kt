@@ -345,8 +345,10 @@ class Terminal(
     private fun print(c0: Int) {
         val c = charset(c0)
         val width = WcWidth.width(c)
+        /* A combining one is left out, REP repeats the character before it, as in xterm. */
+        if (width == 0) return
         lastChar = c0
-        if (width == 0 || width > columns) return
+        if (width > columns) return
         if (startCell(width)) put(c, width, 1)
     }
 
@@ -407,7 +409,7 @@ class Terminal(
     private fun repeatLast(count: Int) {
         val c = charset(lastChar)
         val width = WcWidth.width(c)
-        if (width == 0 || width > columns) return
+        if (width > columns) return
         var left = count
         while (left > 0 && startCell(width)) {
             val n = minOf(left, (columns - cursorX) / width)

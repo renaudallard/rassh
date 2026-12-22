@@ -306,9 +306,11 @@ class TerminalTest {
         assertEquals("b", t.line(1))
         t.put("\rc\u001b[2b\u001b[2b")
         assertEquals("ccc", t.line(1))
-        /* Nor a zero width one, as in xterm, which this terminal leaves out. */
-        t.put("\rde\u0301\u001b[2b")
-        assertEquals("dec", t.line(1))
+        /* Past combining ones, left out here, as in xterm. */
+        t.put("\rde\u0301\u0302\u001b[2b")
+        assertEquals("deee", t.line(1))
+        t.put("\r\nx\u001b[1m\u0301\u001b[2b")
+        assertEquals("x", t.line(2))
     }
 
     @Test
