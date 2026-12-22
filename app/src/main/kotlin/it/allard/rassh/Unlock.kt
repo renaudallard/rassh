@@ -27,6 +27,14 @@ private const val KEY_LIFETIME = 60
 var isPrompting = false
     private set
 
+/*
+ * Whether e is a failure of the vault or of the Keystore, which throws
+ * an unchecked ProviderException when busy or failing: uncaught, that
+ * would end the app and its sessions.
+ */
+private fun isVaultError(e: Exception): Boolean =
+    e is IOException || e is GeneralSecurityException || e is ProviderException
+
 /**
  * Ask for a fingerprint, then call use with the vault key, zeroed
  * afterwards. failed is called when the user cancels or it fails,
@@ -50,16 +58,8 @@ fun Activity.withVaultKey(
         /* Once read: a connection would otherwise open over the dialog without keys. */
         vaultInvalidated(vault, invalidated)
         return
-    } catch (e: GeneralSecurityException) {
-        toast(getString(R.string.vault_error, e.message))
-        failed()
-        return
-    } catch (e: IOException) {
-        toast(getString(R.string.vault_error, e.message))
-        failed()
-        return
-    } catch (e: ProviderException) {
-        /* The Keystore busy or failing, unchecked, would end the app and its sessions. */
+    } catch (e: Exception) {
+        if (!isVaultError(e)) throw e
         toast(getString(R.string.vault_error, e.message))
         failed()
         return
@@ -87,13 +87,8 @@ fun Activity.withVaultKey(
                 val authenticated = result.cryptoObject?.cipher ?: return fail()
                 val key = try {
                     vault.dataKey(authenticated)
-                } catch (e: GeneralSecurityException) {
-                    toast(getString(R.string.vault_error, e.message))
-                    return fail()
-                } catch (e: IOException) {
-                    toast(getString(R.string.vault_error, e.message))
-                    return fail()
-                } catch (e: ProviderException) {
+                } catch (e: Exception) {
+                    if (!isVaultError(e)) throw e
                     toast(getString(R.string.vault_error, e.message))
                     return fail()
                 }
@@ -127,11 +122,8 @@ fun Activity.unlessInvalidated(vault: Vault, failed: () -> Unit, then: (Cipher?)
     } catch (_: KeyPermanentlyInvalidatedException) {
         vaultInvalidated(vault, failed)
         return
-    } catch (_: GeneralSecurityException) {
-        null
-    } catch (_: IOException) {
-        null
-    } catch (_: ProviderException) {
+    } catch (e: Exception) {
+        if (!isVaultError(e)) throw e
         null
     }
     then(cipher)
@@ -165,7 +157,14 @@ private fun Activity.offerReset(message: Int, reset: () -> Unit, closed: () -> U
     val dialog = AlertDialog.Builder(this)
         .setMessage(message)
         /* A new vault is set up from the main screen, see MainActivity.setUp(). */
-        .setPositiveButton(R.string.vault_reset) { _, _ -> reset() }
+        .setPositiveButton(R.string.vault_reset) { _, _ ->
+            try {
+                reset()
+            } catch (e: Exception) {
+                if (!isVaultError(e)) throw e
+                toast(getString(R.string.vault_error, e.message))
+            }
+        }
         .setNegativeButton(R.string.cancel, null)
         .show()
     /* closed() cleans up what the caller asked for, an export file for one. */
@@ -203,11 +202,8 @@ fun Activity.setUpVault(vault: Vault, done: () -> Unit) {
     fun create(invalidate: Boolean) {
         try {
             vault.setUp(invalidate)
-        } catch (e: GeneralSecurityException) {
-            toast(getString(R.string.vault_error, e.message))
-            return
-        } catch (e: ProviderException) {
-            /* The Keystore refusing the key, unchecked, would end the app and its sessions. */
+        } catch (e: Exception) {
+            if (!isVaultError(e)) throw e
             toast(getString(R.string.vault_error, e.message))
             return
         }
