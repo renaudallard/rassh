@@ -316,7 +316,9 @@ class MainActivity : Activity(), SessionService.Listener {
     }
 
     private fun follow() {
-        val to = list.pointToPosition(list.width / 2, heldY.toInt().coerceIn(0, list.height - 1))
+        /* A small window may leave the list no height. */
+        val y = heldY.toInt().coerceAtMost(list.height - 1).coerceAtLeast(0)
+        val to = list.pointToPosition(list.width / 2, y)
         if (to == AdapterView.INVALID_POSITION || to == held) return
         hosts = hosts.toMutableList().apply { add(to, removeAt(held)) }
         held = to
