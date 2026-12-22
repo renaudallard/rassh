@@ -3,8 +3,8 @@ rassh est un client SSH construit autour du vrai OpenSSH 10.6p2 et de LibreSSL 4
 TRANSFERTS AVEC LE STOCKAGE DU TÉLÉPHONE
 • sftp et scp travaillent directement dans les dossiers du téléphone : Download, DCIM, Documents ou tout autre
 • Copiez des dossiers entiers avec put -r, get -r et scp -r, ou de nombreux fichiers d'un coup avec des jokers
-• Un navigateur de fichiers SFTP pour parcourir, télécharger, envoyer, renommer, supprimer et créer des dossiers
 • Cela demande l'accès à tous les fichiers, demandé à l'ouverture de sftp ou scp tant qu'il manque. Sans lui, les transferts se font depuis le dossier privé de l'appli
+• Un navigateur de fichiers SFTP pour parcourir, télécharger, envoyer, renommer, supprimer et créer des dossiers
 
 TERMINAL
 • Terminal compatible xterm avec couleurs et écran alternatif, pour vim, tmux, htop et les autres

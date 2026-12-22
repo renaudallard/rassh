@@ -3,8 +3,8 @@ rassh is an SSH client built around the real OpenSSH 10.6p2 and LibreSSL 4.4.1. 
 FILE TRANSFERS WITH YOUR PHONE'S STORAGE
 • sftp and scp work straight from your phone's folders: Download, DCIM, Documents or any other
 • Copy whole folders with put -r, get -r and scp -r, or many files at once with wildcards
-• A file browser over SFTP to browse, download, upload, rename, delete and create folders
 • This needs All files access, asked when you open sftp or scp without it. Without it, transfers work from the app's private folder
+• A file browser over SFTP to browse, download, upload, rename, delete and create folders
 
 TERMINAL
 • xterm compatible terminal with colours and alternate screen, for vim, tmux, htop and the like
