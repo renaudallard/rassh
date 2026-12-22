@@ -135,9 +135,10 @@ fun Activity.pick(intent: Intent, request: Int) {
 /*
  * A document provider may answer the picker or createDocument() with a
  * file: Uri, which the app would open with its own rights, onto its own
- * files: only content: ones are opened.
+ * files: only content: ones are opened. An item of a picker's answer may
+ * have no Uri at all.
  */
-fun isDocument(uri: Uri): Boolean = uri.scheme == ContentResolver.SCHEME_CONTENT
+fun isDocument(uri: Uri?): Boolean = uri?.scheme == ContentResolver.SCHEME_CONTENT
 
 /* Whether all the Uris a picker returned are documents, saying so when not. */
 fun Context.onlyDocuments(data: Intent): Boolean {
