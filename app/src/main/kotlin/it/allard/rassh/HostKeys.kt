@@ -11,19 +11,20 @@ import kotlin.concurrent.thread
 
 /*
  * The name a known_hosts line has for the target, as [host]:port off
- * port 22, as ssh -G resolves it and in lower case as ssh writes it, and
- * the files ssh looks in. quiet when the LogLevel is below INFO: ssh
- * then does not end a session with a terminal with "Connection to host
- * closed.", which tells its own last lines from the same ones printed by
- * the server. checkIp when ssh also checks the key known for the address
- * it reaches: not through a proxy, nor for a loopback one, nor when the
- * host name is an address, unless HostKeyAlias names the host off port
- * 22, the address then being written with its port beside the alias, see
- * check_host_key() in sshconnect.c. Only localhost is known to be
- * loopback among names.
+ * port 22, as ssh -G resolves it and in lower case as ssh writes it,
+ * and the files ssh looks in. quiet when the LogLevel is below INFO:
+ * ssh then does not end a session with a terminal with "Connection to
+ * host closed.", which tells its own last lines from the same ones
+ * printed by the server. checking is StrictHostKeyChecking, batch when
+ * BatchMode keeps ssh from asking. checkIp when ssh also checks the key
+ * known for the address it reaches: not through a proxy, nor for a
+ * loopback one, nor when the host name is an address, unless
+ * HostKeyAlias names the host off port 22, the address then being
+ * written with its port beside the alias, see check_host_key() in
+ * sshconnect.c. Only localhost is known to be loopback among names.
  */
 private class KnownHost(val name: String, val files: List<File>, val quiet: Boolean, val checking: String?,
-    val checkIp: Boolean)
+    val batch: Boolean, val checkIp: Boolean)
 
 /*
  * Where ssh looks up the key of the host target reaches, taken from the
@@ -51,7 +52,8 @@ private fun knownHost(paths: Paths, target: List<String>): KnownHost {
         .map { File(it).canonicalFile }
         .filter { it.parentFile == dir && it.isFile }
     return KnownHost(name, files, config["loglevel"]?.uppercase() in setOf("QUIET", "FATAL", "ERROR"),
-        config["stricthostkeychecking"], config["checkhostip"] == "yes" && "proxyjump" !in config &&
+        config["stricthostkeychecking"], config["batchmode"] == "yes",
+        config["checkhostip"] == "yes" && "proxyjump" !in config &&
             "proxycommand" !in config && !isLoopback(host) && (!isAddress(host) || aliased && port != "22"))
 }
 
@@ -179,19 +181,24 @@ fun Activity.offerNewHostKey(paths: Paths, session: Session) {
             if (edits.isEmpty()) return@runOnUiThread sayInFull(getString(R.string.host_key_shared, known.name))
             /*
              * What the next connection does once the key is gone: ssh prompts
-             * only when asked to, and still refuses the old key a pattern holds.
-             * With no it never refuses a changed key, so it is only seen here
-             * when set after the refusal, and takes the new one as accept-new does.
+             * only when asked to and allowed to, and still refuses the old key
+             * a pattern holds. With no it never refuses a changed key, so it is
+             * only seen here when set after the refusal, and takes the new one
+             * as accept-new does.
              */
-            val (then, removed) = when (known.checking) {
-                "accept-new", "false" -> R.string.host_key_then_accepted to R.string.host_key_removed_accepted
-                "true" -> R.string.host_key_then_refused to R.string.host_key_removed_refused
-                else -> R.string.host_key_then_asked to R.string.host_key_removed
+            val (then, removed) = when {
+                known.checking == "accept-new" || known.checking == "false" ->
+                    getString(R.string.host_key_then_accepted) to R.string.host_key_removed_accepted
+                known.checking == "true" ->
+                    getString(R.string.host_key_then_refused, "StrictHostKeyChecking yes") to R.string.host_key_removed_refused
+                known.batch ->
+                    getString(R.string.host_key_then_refused, "BatchMode yes") to R.string.host_key_removed_refused
+                else -> getString(R.string.host_key_then_asked) to R.string.host_key_removed
             }
             val dialog = AlertDialog.Builder(this)
                 .setTitle(R.string.host_key_changed)
                 .setMessage(getString(R.string.host_key_changed_text, known.name,
-                    (if (left) getString(R.string.host_key_then_shared, known.name) + " " else "") + getString(then)) +
+                    (if (left) getString(R.string.host_key_then_shared, known.name) + " " else "") + then) +
                     if (known.checkIp) "\n\n" + getString(R.string.host_key_address, known.name) else "")
                 .setPositiveButton(R.string.host_key_remove) { _, _ ->
                     try {
