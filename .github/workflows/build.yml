@@ -149,7 +149,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Nothing pushes with git, the token would stay in .git/config for the build to read.
+          # Nothing pushes with git, the token need not stay in .git/config.
           persist-credentials: false
 
       - name: Check version
