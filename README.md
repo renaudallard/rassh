@@ -67,7 +67,9 @@ keys are encrypted and unlocked with it.
   name they do not, like those of quick connect, since one bad line
   would stop them all: ssh reads every block, and an option a host's own
   `IgnoreUnknown` lets pass stops the others. Another host ssh refused
-  already does not stop the change. A file changed during that check is
+  already does not stop the change. A check is given up after 30 seconds
+  on one host, as when a `Match exec` command does not end, and nothing
+  is saved then. A file changed during that check is
   not overwritten, nor a host changed or deleted elsewhere since its
   editor opened it. A config or `known_hosts` that is not UTF-8 is never
   rewritten: saving, deleting or moving a host, renaming a key, removing

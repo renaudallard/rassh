@@ -1,6 +1,14 @@
 package it.allard.rassh
 
+import android.os.ParcelFileDescriptor
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
+import android.system.StructPollfd
+import java.io.ByteArrayOutputStream
+import java.io.FileInputStream
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /** Programs running on a pseudo-terminal, see native/pty.c. */
 object Pty {
@@ -95,16 +103,31 @@ class Child(private val pid: Int) {
 fun runProgram(path: String, argv: List<String>, env: List<String>, cwd: String): String =
     execute(path, argv, env, cwd).first
 
-/** Run a program to completion and return what it printed and its status. */
+/* What a program run by execute() may take, in seconds. */
+private const val TIME_LIMIT = 30L
+
+/**
+ * Run a program to completion and return what it printed and its status.
+ * It is killed past TIME_LIMIT, with its process group: ssh waits for the
+ * command of a Match exec, which may never end.
+ */
 @Throws(IOException::class)
 fun execute(path: String, argv: List<String>, env: List<String>, cwd: String): Pair<String, Int> {
     val r = Pty.start(path, cStrings(argv), cStrings(env), cwd, IntArray(0), IntArray(0), 24, 80)
-    val out = java.io.ByteArrayOutputStream()
-    android.os.ParcelFileDescriptor.adoptFd(r[0]).use { pty ->
-        val input = java.io.FileInputStream(pty.fileDescriptor)
+    val child = Child(r[1])
+    val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIME_LIMIT)
+    val out = ByteArrayOutputStream()
+    var late = false
+    ParcelFileDescriptor.adoptFd(r[0]).use { pty ->
+        val input = FileInputStream(pty.fileDescriptor)
         val buf = ByteArray(4096)
         try {
             while (true) {
+                if (!awaitInput(pty, end)) {
+                    child.signalGroup(OsConstants.SIGKILL)
+                    late = true
+                    break
+                }
                 val n = input.read(buf)
                 if (n < 0) break
                 out.write(buf, 0, n)
@@ -113,10 +136,27 @@ fun execute(path: String, argv: List<String>, env: List<String>, cwd: String): P
             /* EIO when the program exits. */
         }
     }
-    val child = Child(r[1])
     val status = child.waitFor()
     child.reap()
+    /* Ended before, what it printed is all there: a program it left behind held the terminal. */
+    if (late && status == 128 + OsConstants.SIGKILL)
+        throw IOException("${argv[0]} did not end within $TIME_LIMIT seconds")
     return Pair(out.toString(Charsets.UTF_8).replace("\r\n", "\n").trim(), status)
+}
+
+/* Wait until pty can be read, false when that takes past end, of System.nanoTime(). */
+@Throws(IOException::class)
+private fun awaitInput(pty: ParcelFileDescriptor, end: Long): Boolean {
+    val left = TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime())
+    if (left <= 0) return false
+    val fd = StructPollfd()
+    fd.fd = pty.fileDescriptor
+    fd.events = OsConstants.POLLIN.toShort()
+    return try {
+        Os.poll(arrayOf(fd), left.toInt()) > 0
+    } catch (e: ErrnoException) {
+        throw e.rethrowAsIOException()
+    }
 }
 
 /* Strings for C, in UTF-8. A NUL would end one early without a word. */
