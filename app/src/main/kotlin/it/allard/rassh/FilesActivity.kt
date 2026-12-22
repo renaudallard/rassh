@@ -318,22 +318,40 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
         val key = entry.name.lowercase()
     }
 
+    /* A folder listed, and what is shown of it, arranged as asked for then. */
+    private class Folder(val dir: String, val found: List<Listed>, val shown: List<Listed>, val hidden: Boolean, val sort: Int)
+
+    /*
+     * List path, on the worker. The rows are made there too, a large folder
+     * would hold the screen. canonical when path is what REALPATH gave.
+     */
+    private fun listFolder(c: SftpClient, path: String, canonical: Boolean = false): Folder {
+        val (dir, inDir) = if (canonical) Pair(path, c.list(path)) else c.listCanonical(path)
+        /* Made for each listing, a format keeps the time zone it was made in. */
+        val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+        val found = inDir.map { Listed(it, label(it), describe(it.attrs, date)) }
+        val hidden = prefs.getBoolean(PREF_HIDDEN, false)
+        val sort = prefs.getInt(PREF_SORT, SORT_NAME)
+        return Folder(dir, found, arrange(found, hidden, sort), hidden, sort)
+    }
+
+    private fun show(folder: Folder) {
+        listed = true
+        cwd = folder.dir
+        listing = folder.found
+        pathView.text = shownName(folder.dir)
+        display(folder.shown)
+        /* Changed while listing, with nothing listed yet to arrange again then. */
+        if (folder.hidden != prefs.getBoolean(PREF_HIDDEN, false) || folder.sort != prefs.getInt(PREF_SORT, SORT_NAME)) rearrange()
+    }
+
     /*
      * up for the parent folder, entered even when it cannot be listed, Back
-     * must not get stuck below it. canonical when path is what REALPATH gave.
+     * must not get stuck below it.
      */
     private fun load(path: String, up: Boolean = false, canonical: Boolean = false) {
         val c = client() ?: return
-        val hidden = prefs.getBoolean(PREF_HIDDEN, false)
-        val sort = prefs.getInt(PREF_SORT, SORT_NAME)
-        /* The rows are made on the worker too, a large folder would hold the screen. */
-        run({
-            val (dir, inDir) = if (canonical) Pair(path, c.list(path)) else c.listCanonical(path)
-            /* Made for each listing, a format keeps the time zone it was made in. */
-            val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-            val found = inDir.map { Listed(it, label(it), describe(it.attrs, date)) }
-            Triple(dir, found, arrange(found, hidden, sort))
-        }, { e ->
+        run({ listFolder(c, path, canonical) }, { e ->
             failed(e)
             /* The folder shows empty with the reason, the status would otherwise stay on connecting. */
             if (client() != null && (!listed || up)) {
@@ -345,15 +363,20 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                 status.text = getString(R.string.files_failed, e.reason)
                 adapter.items = emptyList()
             }
-        }) { (dir, found, shown) ->
-            listed = true
-            cwd = dir
-            listing = found
-            pathView.text = shownName(dir)
-            display(shown)
-            /* Changed while listing, with nothing listed yet to arrange again then. */
-            if (hidden != prefs.getBoolean(PREF_HIDDEN, false) || sort != prefs.getInt(PREF_SORT, SORT_NAME)) rearrange()
-        }
+        }) { show(it) }
+    }
+
+    /*
+     * Change what dir holds and list it again, in one task of the worker: a
+     * folder opened meanwhile is listed after that, and stays. So does one
+     * opened before, dir is only shown when it still is.
+     */
+    private fun change(dir: String, task: (SftpClient) -> Unit) {
+        val c = client() ?: return
+        run({
+            task(c)
+            listFolder(c, dir)
+        }) { if (cwd == dir) show(it) }
     }
 
     /*
@@ -501,7 +524,11 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
         val p = path(dir, e.name)
         when {
             e.attrs.isDirectory -> load(p)
-            e.attrs.isLink -> run({ c.stat(p) }) { if (it.isDirectory) load(p) else actions(e, dir, it.isFile) }
+            /* Listed in the same task, see change(). */
+            e.attrs.isLink -> run({
+                val target = c.stat(p)
+                Pair(target, if (target.isDirectory) listFolder(c, p) else null)
+            }) { (target, folder) -> if (folder != null) show(folder) else actions(e, dir, target.isFile) }
             else -> actions(e, dir)
         }
     }
@@ -1069,8 +1096,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                 return@setOnClickListener
             }
             dialog.dismiss()
-            val c = client() ?: return@setOnClickListener
-            run({
+            change(dir) { c ->
                 /*
                  * Some servers replace what has the name, sftp-server
                  * refuses. A server ignoring case finds the entry itself
@@ -1079,7 +1105,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                 if (!to.equals(e.name, true) && exists(c, path(dir, to)))
                     throw IOException(getString(R.string.exists_already, to))
                 c.rename(path(dir, e.name), path(dir, to))
-            }) { load(dir) }
+            }
         }
     }
 
@@ -1104,7 +1130,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                         }
                     }
                 }, true) {
-                    load(dir)
+                    if (cwd == dir) load(dir)
                     if (!refused.isEmpty()) sayInFull(getString(R.string.not_deleted, listed(refused)))
                 }
             }
@@ -1118,10 +1144,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
             /* sftp-server tells a folder not empty as a mere failure. */
             .setMessage(getString(if (e.attrs.isDirectory) R.string.delete_folder else R.string.delete_file,
                 shownName(e.name)))
-            .setPositiveButton(R.string.delete) { _, _ ->
-                val c = client() ?: return@setPositiveButton
-                run({ remove(c, e, dir) }) { load(dir) }
-            }
+            .setPositiveButton(R.string.delete) { _, _ -> change(dir) { remove(it, e, dir) } }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
@@ -1178,12 +1201,11 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                 return@setOnClickListener
             }
             dialog.dismiss()
-            val c = client() ?: return@setOnClickListener
-            /* Said rather than the failure sftp-server tells for it. */
-            run({
+            change(dir) { c ->
+                /* Said rather than the failure sftp-server tells for it. */
                 if (exists(c, path(dir, name))) throw IOException(getString(R.string.exists_already, name))
                 c.mkdir(path(dir, name))
-            }) { load(dir) }
+            }
         }
     }
 
