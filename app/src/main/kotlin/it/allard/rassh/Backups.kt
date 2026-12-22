@@ -340,10 +340,10 @@ private fun Context.replaceAll(paths: Paths, vault: Vault, key: ByteArray?, item
     paths.ensureSshDir()
     /*
      * Write the export first and only then remove what it does not hold,
-     * so that a failure leaves the old setup rather than nothing. The
-     * vault is replaced in one write, and the key files only follow once
-     * it succeeded: an old vault key must not end up paired with the
-     * public key or the clear copy of another.
+     * so that a failure leaves the old setup. The vault is replaced in
+     * one write, and the files only take their places once it succeeded:
+     * an old vault key must not end up paired with the public key or the
+     * clear copy of another, nor the old keys with the new hosts.
      */
     val keys = items.filter { it.type == Backup.KEY }
     val sealed = keys.filter { sealable(items, it, seal) }.map { it.name }.toSet()
@@ -351,21 +351,14 @@ private fun Context.replaceAll(paths: Paths, vault: Vault, key: ByteArray?, item
     val misnamed = present.filter { !Keys.isValidName(it) }
     /* Checked first, not to stop with only part of the file written. */
     if (sealed.size + misnamed.size > Keys.MAX_COUNT) throw IOException("at most ${Keys.MAX_COUNT} keys")
-    val publicKeys = items.filter { it.type == Backup.FILE && it.name.endsWith(".pub") }
-    for (item in items) {
-        when (item.type) {
-            Backup.FILE -> if (item !in publicKeys) paths.writePrivate(File(dir, item.name), item.data)
-            Backup.SETTING -> putSetting(item)
-        }
+    val written = items.filter { it.type == Backup.FILE || it.type == Backup.KEY && it.name !in sealed }
+    paths.writeAll(written.map { File(dir, it.name) to it.data }) {
+        vault.replaceAll(key, keys.filter { it.name in sealed }.map { it.name to it.data })
     }
-    vault.replaceAll(key, keys.filter { it.name in sealed }.map { it.name to it.data })
-    for (item in publicKeys) paths.writePrivate(File(dir, item.name), item.data)
+    items.filter { it.type == Backup.SETTING }.forEach { putSetting(it) }
     val clear = keys.map { it.name }.toSet() - sealed
     val names = keys.map { it.name }
-    for (item in keys) {
-        dropStrayFiles(paths, items, item.name, names)
-        if (item.name !in sealed) paths.writePrivate(File(dir, item.name), item.data)
-    }
+    for (name in names) dropStrayFiles(paths, items, name, names)
     val files = items.filter { it.type == Backup.FILE }.map { it.name }.toSet()
     for (name in present - misnamed.toSet()) {
         /* The imported copy replaces the one of the same name. */

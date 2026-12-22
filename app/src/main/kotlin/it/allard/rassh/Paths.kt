@@ -161,31 +161,43 @@ class Paths(context: Context) {
     }
 
     @Throws(IOException::class)
-    fun writePrivate(file: File, data: ByteArray) {
-        checkReachable(file)
-        /* Through a link, made in the local shell for instance, the file it names is replaced. */
-        val target = when {
-            !Files.isSymbolicLink(file.toPath()) -> file
-            Files.exists(file.toPath()) -> file.canonicalFile
-            else -> linkTarget(file)
-        }
-        /* Hidden, a key the user named x.tmp is not taken for one, see Keys.removeLeftovers(). */
-        val tmp = File(target.parentFile, ".${target.name}.tmp")
+    fun writePrivate(file: File, data: ByteArray) = writeAll(listOf(file to data))
+
+    /*
+     * Replace files, each with its data, as writePrivate() does, or none:
+     * all are written beside those they replace, and only take their
+     * places once first() is done too.
+     */
+    @Throws(IOException::class)
+    fun writeAll(files: List<Pair<File, ByteArray>>, first: () -> Unit = {}) {
+        /* By the file replaced, which two links may name: the last one stays, as if written in turn. */
+        val written = linkedMapOf<File, File>()
         try {
-            FileOutputStream(tmp).use {
-                it.write(data)
-                it.fd.sync()
+            for ((file, data) in files) {
+                checkReachable(file)
+                /* Through a link, made in the local shell for instance, the file it names is replaced. */
+                val missing = Files.isSymbolicLink(file.toPath()) && !Files.exists(file.toPath())
+                val target = (if (missing) linkTarget(file) else file).canonicalFile
+                /* The rename onto it would only fail once first() is done. */
+                if (target.isDirectory) throw IOException("${file.name} is a folder")
+                val dir = target.parentFile ?: throw IOException("no directory for ${target.path}")
+                /* Hidden, a key the user named x.tmp is not taken for one, see Keys.removeLeftovers(). */
+                val tmp = File(dir, ".${target.name}.tmp")
+                written[target] = tmp
+                FileOutputStream(tmp).use {
+                    it.write(data)
+                    it.fd.sync()
+                }
+                Os.chmod(tmp.path, "600".toInt(8))
             }
-            Os.chmod(tmp.path, "600".toInt(8))
-            if (!tmp.renameTo(target)) throw IOException("rename ${tmp.path}")
-            sync(target.parentFile ?: throw IOException("no directory for ${target.path}"))
-        } catch (e: ErrnoException) {
-            /* The temporary file may hold a private key. */
-            tmp.delete()
-            throw e.rethrowAsIOException()
-        } catch (e: IOException) {
-            tmp.delete()
-            throw e
+            first()
+            for ((target, tmp) in written)
+                if (!tmp.renameTo(target)) throw IOException("rename ${tmp.path}")
+            for (dir in written.keys.mapNotNull { it.parentFile }.distinct()) sync(dir)
+        } catch (e: Exception) {
+            /* A temporary file may hold a private key. */
+            written.values.forEach { it.delete() }
+            throw if (e is ErrnoException) e.rethrowAsIOException() else e
         }
     }
 

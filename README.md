@@ -445,9 +445,10 @@ yet:
   all. A host added whose key has the name of one already there uses
   that one, not the key of the file.
 - Replace puts the whole `~/.ssh/config`, `known_hosts`, the keys and
-  the font size of the file in place of yours. They are written first,
-  then what the file does not hold is removed, but for keys named in a
-  way the app does not take, see [Key storage](#key-storage), which
+  the font size of the file in place of yours. All are written before
+  any takes its place, so that a failure, on a full disk for one, leaves
+  yours, then what the file does not hold is removed, but for keys named
+  in a way the app does not take, see [Key storage](#key-storage), which
   stay.
 
 Storing keys in the vault takes a fingerprint, cancelling it imports
