@@ -24,6 +24,9 @@ object Keys {
     /** The files named after a key that go with it: its public key and the certificate ssh looks for. */
     val SUFFIXES = listOf(".pub", "-cert.pub")
 
+    /** Whether name, of a file the app writes in ~/.ssh, is of a key or goes with one: any not reserved. */
+    fun isOfKey(name: String): Boolean = name !in RESERVED
+
     /*
      * Whether name is used, by a key in clear or in stored, the names of
      * the vault, or by a file of one, see SUFFIXES. A vault key may have

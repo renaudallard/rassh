@@ -102,7 +102,8 @@ class Paths(context: Context) {
      * one: written, the link would become a file of its own, the one it
      * names left behind. One naming a file still to be made in a folder
      * there is taken, as ssh would make it, but not through another link,
-     * which a write would replace instead.
+     * which a write would replace instead. A file of a key does replace its
+     * link, see destination(), but not one to a key the app cannot look up.
      */
     @Throws(IOException::class)
     private fun checkReachable(file: File) {
@@ -164,6 +165,19 @@ class Paths(context: Context) {
     fun writePrivate(file: File, data: ByteArray) = writeAll(listOf(file to data))
 
     /*
+     * The file a write of file replaces: where it leads when it is a link,
+     * made in the local shell for instance. But the link itself for a file
+     * of a key: it may lead to that of another key, which an import writes
+     * too, or removes. A known_hosts of another name is taken for one here,
+     * knownHost() in HostKeys.kt gives it with its links followed.
+     */
+    private fun destination(file: File): File {
+        if (Keys.isOfKey(file.name)) return File(file.parentFile?.canonicalFile, file.name)
+        val missing = Files.isSymbolicLink(file.toPath()) && !Files.exists(file.toPath())
+        return (if (missing) linkTarget(file) else file).canonicalFile
+    }
+
+    /*
      * Replace files, each with its data, as writePrivate() does, or none:
      * all are written beside those they replace, and only take their
      * places once first() is done too.
@@ -175,10 +189,8 @@ class Paths(context: Context) {
         try {
             for ((file, data) in files) {
                 checkReachable(file)
-                /* Through a link, made in the local shell for instance, the file it names is replaced. */
-                val missing = Files.isSymbolicLink(file.toPath()) && !Files.exists(file.toPath())
-                val target = (if (missing) linkTarget(file) else file).canonicalFile
-                /* The rename onto it would only fail once first() is done. */
+                val target = destination(file)
+                /* A rename onto a folder only fails once first() is done, a link to one is left to the user. */
                 if (target.isDirectory) throw IOException("${file.name} is a folder")
                 val dir = target.parentFile ?: throw IOException("no directory for ${target.path}")
                 /* Hidden, a key the user named x.tmp is not taken for one, see Keys.removeLeftovers(). */

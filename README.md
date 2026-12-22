@@ -459,6 +459,10 @@ yet:
   in a way the app does not take, see [Key storage](#key-storage), which
   stay.
 
+Where a key, public key or certificate is a link, the link itself is
+replaced, not the file it leads to. One the app cannot follow stops the
+import when a file is to take its place.
+
 Storing keys in the vault takes a fingerprint, cancelling it imports
 nothing, as does leaving the app while the file is read, since Android
 then closes the prompt, and an import that would put more than 64 keys
