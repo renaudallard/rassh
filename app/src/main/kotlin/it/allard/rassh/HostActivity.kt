@@ -275,7 +275,6 @@ class HostActivity : Activity() {
         if (checking) return
         val n = name.text.toString().trim()
         val h = hostName.text.toString().trim()
-        val u = user.text.toString().trim()
         val p = port.text.toString().trim()
         val read = try {
             paths.textOf(paths.config)
@@ -292,6 +291,9 @@ class HostActivity : Activity() {
             toast(getString(R.string.host_changed, original))
             return
         }
+        /* ssh takes the blanks of a quoted User: not trimmed off one left as it was. */
+        val saved = original?.let { config.find(it) }
+        val u = user.text.toString().let { if (it == saved?.user && Host.isValidUser(it)) it else it.trim() }
         var ok = true
         if (!Host.isValidName(n)) {
             name.error = getString(R.string.error_name)
@@ -350,7 +352,7 @@ class HostActivity : Activity() {
          * went to a block added below it once it was read again: not written
          * back, it would be there twice.
          */
-        val now = original?.let { config.find(it)?.other }.orEmpty()
+        val now = saved?.other.orEmpty()
         val moved = loadedComments.orEmpty().filter { it !in now }
         val host = Host(
             name = n,
