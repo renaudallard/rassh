@@ -9,8 +9,8 @@ import java.io.File
 import java.io.IOException
 import kotlin.concurrent.thread
 
-/* The longest endStrays() waits for the processes it killed, in milliseconds. */
-private const val END_WAIT = 1000L
+/* The longest endStrays() waits for the processes it killed, in ns. */
+private const val END_WAIT = 1_000_000_000L
 
 /* The longest command line shown for a stray. */
 private const val COMMAND_MAX = 100
@@ -97,8 +97,8 @@ private fun endStrays(strays: List<Stray>) {
         } catch (_: ErrnoException) {
         }
     }
-    val until = System.currentTimeMillis() + END_WAIT
-    while (killed.any { alive(it) } && System.currentTimeMillis() < until) Thread.sleep(10)
+    val start = System.nanoTime()
+    while (killed.any { alive(it) } && System.nanoTime() - start < END_WAIT) Thread.sleep(10)
 }
 
 /*
