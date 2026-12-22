@@ -62,7 +62,12 @@ class TerminalView(context: Context, attrs: AttributeSet?) : View(context, attrs
             deadAccent = 0
             extraKeys?.consumeModifiers()
             clearSelection()
-            lastHistoryAdded = value?.terminal?.let { synchronized(it) { it.historyAdded } } ?: 0
+            lastHistoryAdded = value?.terminal?.let {
+                synchronized(it) {
+                    it.defaultColors = Pair(foreground, background)
+                    it.historyAdded
+                }
+            } ?: 0
             resizeTerminal()
             invalidate()
         }

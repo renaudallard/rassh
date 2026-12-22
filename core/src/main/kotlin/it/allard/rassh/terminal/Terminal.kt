@@ -49,6 +49,9 @@ class Terminal(
     var bracketedPaste = false
         private set
 
+    /** The default colors of the text and the background, 0xRRGGBB, told to programs asking once a screen set them. */
+    var defaultColors: Pair<Int, Int>? = null
+
     private var wrapPending = false
     private var autowrap = true
     private var originMode = false
@@ -285,7 +288,7 @@ class Terminal(
                 if (stringEscape) {
                     stringEscape = false
                     state = GROUND
-                    if (c == '\\'.code) finishOsc() else escape(c)
+                    if (c == '\\'.code) finishOsc("\u001b\\") else escape(c)
                 } else if (osc.length < MAX_OSC) {
                     osc.appendCodePoint(c)
                 }
@@ -308,7 +311,7 @@ class Terminal(
                 ESC -> stringEscape = true
                 /* As in xterm, BEL ends an OSC only, it is part of the others. */
                 BEL -> if (state == OSC) {
-                    finishOsc()
+                    finishOsc("\u0007")
                     state = GROUND
                 }
                 CAN, SUB -> state = GROUND
@@ -767,7 +770,8 @@ class Terminal(
 
     private fun indexedColor(n: Int): Int = if (n in 0..255) n else -1
 
-    private fun finishOsc() {
+    /* end is what ended it, a reply ends the same way. */
+    private fun finishOsc(end: String) {
         val s = osc.toString()
         osc.setLength(0)
         val semi = s.indexOf(';')
@@ -779,6 +783,28 @@ class Terminal(
                 title = if (cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut
                 client.titleChanged(title)
             }
+            "10" -> tellColors(10, s.substring(semi + 1), end)
+            "11" -> tellColors(11, s.substring(semi + 1), end)
+        }
+    }
+
+    /*
+     * The text color is number 10, the background's 11. Each ? asks for
+     * one, from first on, as in xterm. Without an answer vim, for one,
+     * takes the background for light. Setting them is ignored.
+     */
+    private fun tellColors(first: Int, values: String, end: String) {
+        val (text, back) = defaultColors ?: return
+        for ((i, value) in values.split(';', limit = 3).withIndex()) {
+            val color = when (first + i) {
+                10 -> if (reverseVideo) back else text
+                11 -> if (reverseVideo) text else back
+                else -> return
+            }
+            if (value != "?") continue
+            /* In 16 bits each, 0xff is 0xffff. */
+            val rgb = listOf(16, 8, 0).joinToString("/") { "%04x".format((color shr it and 0xff) * 0x101) }
+            reply("\u001b]${first + i};rgb:$rgb$end")
         }
     }
 

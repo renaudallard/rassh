@@ -245,7 +245,8 @@ keys are encrypted and unlocked with it.
   terminal included. On the light background, the palette colors too
   pale to read on it, yellow or white for one, are darkened for text
   drawn on the screen's own background. Dark is true black, which turns
-  OLED pixels off
+  OLED pixels off. A program asking the terminal for its colors, as vim
+  does to choose its own, is told them
 - **Font** - DejaVu Sans Mono bundled, since some vendor themes swap the
   system monospace font for a proportional one
 - **Hardware keyboards** - Esc, Tab and Shift-Tab, arrows, Home, End,

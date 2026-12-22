@@ -268,6 +268,35 @@ class TerminalTest {
         assertEquals("aaaa", t.line(0))
     }
 
+    /* What xterm -fg '#112233' -bg '#445566' answers. */
+    @Test
+    fun tellsItsColors() {
+        val t = term()
+        fun answer(query: String): String {
+            replies.setLength(0)
+            t.put(query)
+            return replies.toString()
+        }
+        val text = "rgb:1111/2222/3333"
+        val back = "rgb:4444/5555/6666"
+        assertEquals("", answer("\u001b]11;?\u0007"))
+        t.defaultColors = Pair(0xff112233.toInt(), 0xff445566.toInt())
+        assertEquals("\u001b]10;$text\u0007", answer("\u001b]10;?\u0007"))
+        assertEquals("\u001b]11;$back\u0007", answer("\u001b]11;?\u0007"))
+        assertEquals("\u001b]11;$back\u001b\\", answer("\u001b]11;?\u001b\\"))
+        assertEquals("\u001b]10;$text\u001b\\\u001b]11;$back\u001b\\", answer("\u001b]10;?;?\u001b\\"))
+        assertEquals("\u001b]10;$text\u0007", answer("\u001b]10;?;\u0007"))
+        assertEquals("\u001b]11;$back\u0007", answer("\u001b]10;;?\u0007"))
+        for (query in listOf("10;? ", "10", "10;", "11;#010203", "12;?", "110;?", "4;1;?"))
+            assertEquals("", answer("\u001b]$query\u0007"), query)
+        assertEquals("", answer("\u001b]11;?\u0018"))
+        assertEquals("\u001b[?62;22c", answer("\u001b]11;?\u001b[c"))
+        assertEquals("\u001b]10;$back\u0007", answer("\u001b[?5h\u001b]10;?\u0007"))
+        assertEquals("\u001b]11;$text\u0007", answer("\u001b]11;?\u0007"))
+        assertEquals("\u001b]11;$back\u0007", answer("\u001b[?5l\u001b]11;?\u0007"))
+        assertEquals("", t.line(0))
+    }
+
     @Test
     fun repeatOnlyFollowsAPrintedCharacter() {
         val t = term()
