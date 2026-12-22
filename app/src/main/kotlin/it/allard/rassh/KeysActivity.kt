@@ -342,13 +342,15 @@ class KeysActivity : Activity() {
     }
 
     /*
-     * ssh-keygen -y prints the public key, it may ask the passphrase. The
+     * ssh-keygen -y prints the public key, it may ask the passphrase. Only
+     * the first line is kept: the comment of a key from elsewhere may hold
+     * more, which ssh could read were the file named by an Include. The
      * file is only made once it succeeded: a session closed at the prompt
      * would leave it. Helpers from /system/bin, not ~/bin.
      */
     private fun derivePublicKey(name: String) {
         val key = File(paths.sshDir, name).path
-        val script = "PATH=/system/bin; k=\$(\"\$0\" -y -f \"\$1\") && printf '%s\\n' \"\$k\" > \"\$1.pub.tmp\" && " +
+        val script = "PATH=/system/bin; k=\$(\"\$0\" -y -f \"\$1\") && printf '%s\\n' \"\$k\" | head -n 1 > \"\$1.pub.tmp\" && " +
             "mv \"\$1.pub.tmp\" \"\$1.pub\"; s=\$?; rm -f \"\$1.pub.tmp\"; exit \$s"
         run(name, SHELL, listOf("sh", "-c", script, paths.keygen, key))
     }
