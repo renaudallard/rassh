@@ -16,7 +16,7 @@ import android.widget.TextView
 import it.allard.rassh.terminal.KeyEncoder
 import it.allard.rassh.terminal.KeyEncoder.Key
 
-/** Rows of keys missing from soft keyboards. Ctrl and Alt apply to the next key. */
+/** Keys missing from soft keyboards. Ctrl and Alt apply to the next key. */
 class ExtraKeysView(context: Context, attrs: AttributeSet?) : LinearLayout(context, attrs) {
     sealed class Action {
         class Special(val key: Key) : Action()
@@ -48,7 +48,8 @@ class ExtraKeysView(context: Context, attrs: AttributeSet?) : LinearLayout(conte
     /* Sizes are in pixels once made, the rows are made again for a new display size. */
     private fun build() {
         modifierViews.clear()
-        for (row in ROWS) {
+        /* One row where they all fit: a wide window is often a low one, as with a phone on its side. */
+        for (row in if (resources.configuration.screenWidthDp < WIDE) ROWS else listOf(ROWS.flatten())) {
             val line = LinearLayout(context)
             line.orientation = HORIZONTAL
             for ((label, action) in row) line.addView(key(label, action), LayoutParams(0, dp(44), 1f))
@@ -159,6 +160,8 @@ class ExtraKeysView(context: Context, attrs: AttributeSet?) : LinearLayout(conte
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, n.toFloat(), resources.displayMetrics).toInt()
 
     companion object {
+        /* In dp, 40 for each key. */
+        private const val WIDE = 640
         private const val REPEAT_DELAY = 400L
         private const val REPEAT_INTERVAL = 50L
 

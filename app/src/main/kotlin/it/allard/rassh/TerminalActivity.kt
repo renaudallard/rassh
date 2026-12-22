@@ -10,6 +10,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewConfiguration
+import android.widget.Toolbar
 import java.text.DateFormat
 import java.util.Date
 
@@ -30,8 +31,12 @@ class TerminalActivity : Activity(), Session.Listener, SessionService.Listener {
         super.onCreate(savedInstanceState)
         hideOverlays()
         setContentView(R.layout.activity_terminal)
-        findViewById<View>(R.id.root).padForInsets()
-        setActionBar(findViewById(R.id.toolbar))
+        val toolbar = findViewById<Toolbar>(R.id.toolbar)
+        val root = findViewById<TerminalLayout>(R.id.root)
+        root.padForInsets()
+        /* Its menu is back with the height, once the keyboard is closed for one. */
+        root.onLow = { toolbar.visibility = if (it) View.GONE else View.VISIBLE }
+        setActionBar(toolbar)
         terminal = findViewById(R.id.terminal)
         val keys = findViewById<ExtraKeysView>(R.id.keys)
         terminal.extraKeys = keys

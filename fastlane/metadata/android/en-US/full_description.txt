@@ -8,7 +8,7 @@ FILE TRANSFERS WITH YOUR PHONE'S STORAGE
 
 TERMINAL
 • xterm compatible terminal with colours and alternate screen, for vim, tmux, htop and the like
-• Two rows of keys a phone keyboard lacks: Esc, Tab, Ctrl, Alt, arrows, Home, End, Page Up and Down
+• The keys a phone keyboard lacks: Esc, Tab, Ctrl, Alt, arrows, Home, End, Page Up and Down
 • Several sessions at once, kept open in the background
 • A host option to attach to your last tmux session or start one
 

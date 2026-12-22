@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<it.allard.rassh.TerminalLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -22,19 +22,24 @@
         android:singleLine="true"
         android:textAppearance="?android:attr/textAppearanceSmall" />
 
-    <ListView
-        android:id="@+id/files"
+    <FrameLayout
+        android:id="@+id/folder"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="2" />
+        android:layout_weight="2">
 
-    <TextView
-        android:id="@+id/status"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="2"
-        android:gravity="center"
-        android:textAppearance="?android:attr/textAppearanceMedium" />
+        <ListView
+            android:id="@+id/files"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:textAppearance="?android:attr/textAppearanceMedium" />
+    </FrameLayout>
 
     <!-- ssh's own messages and questions, a password for instance. -->
     <it.allard.rassh.TerminalView
@@ -44,4 +49,4 @@
         android:layout_weight="1"
         android:focusable="true"
         android:focusableInTouchMode="true" />
-</LinearLayout>
+</it.allard.rassh.TerminalLayout>

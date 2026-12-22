@@ -8,7 +8,7 @@ TRANSFERTS AVEC LE STOCKAGE DU TÉLÉPHONE
 
 TERMINAL
 • Terminal compatible xterm avec couleurs et écran alternatif, pour vim, tmux, htop et les autres
-• Deux rangées de touches absentes du clavier du téléphone : Échap, Tab, Ctrl, Alt, flèches, Début, Fin, Page préc. et suiv.
+• Les touches absentes du clavier du téléphone : Échap, Tab, Ctrl, Alt, flèches, Début, Fin, Page préc. et suiv.
 • Plusieurs sessions à la fois, gardées ouvertes en arrière-plan
 • Une option d'hôte pour rejoindre votre dernière session tmux ou en démarrer une
 

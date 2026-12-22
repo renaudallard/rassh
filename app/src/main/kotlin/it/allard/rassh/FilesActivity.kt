@@ -89,6 +89,9 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
     /* Whether a transfer cut short was offered, once a screen. */
     private var resumeOffered = false
 
+    /* Whether the window is too low for more than a terminal, see TerminalLayout. */
+    private var low = false
+
     /* The dialog of the transfer running, closed with the screen. */
     private var progressDialog: AlertDialog? = null
 
@@ -101,7 +104,12 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
         super.onCreate(savedInstanceState)
         hideOverlays()
         setContentView(R.layout.activity_files)
-        findViewById<View>(R.id.root).padForInsets()
+        val root = findViewById<TerminalLayout>(R.id.root)
+        root.padForInsets()
+        root.onLow = {
+            low = it
+            makeRoom()
+        }
         setActionBar(findViewById(R.id.toolbar))
         list = findViewById(R.id.files)
         pathView = findViewById(R.id.path)
@@ -307,9 +315,21 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
         if (code == REQUEST_DOWNLOAD) worker.execute { if (isEmptyDocument(uri)) deleteDocument(uri) }
     }
 
+    /*
+     * In a low window the terminal takes the place of the rest, for ssh's
+     * questions to be seen. Not once connected: shown from the menu then,
+     * it is also hidden from there.
+     */
+    private fun makeRoom() {
+        val alone = low && terminal.visibility == View.VISIBLE && client() == null
+        val rest = if (alone) View.GONE else View.VISIBLE
+        for (id in intArrayOf(R.id.toolbar, R.id.path, R.id.folder)) findViewById<View>(id).visibility = rest
+    }
+
     /* Hidden, it takes the keyboard it may have opened for a password along. */
     private fun showTerminal(show: Boolean) {
         terminal.visibility = if (show) View.VISIBLE else View.GONE
+        makeRoom()
         if (show) {
             terminal.refit()
             if (hasWindowFocus()) terminal.requestFocus()

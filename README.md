@@ -47,10 +47,11 @@ keys are encrypted and unlocked with it.
 
 - **OpenSSH programs** - `ssh`, `ssh-keygen`, `ssh-agent`, `ssh-add`, `scp`
   and `sftp` from OpenSSH 10.6p2, built with LibreSSL 4.4.1
-- **Extra keys** - two rows below the terminal, `ESC` `/` `|` `-`
-  `HOME` `↑` `END` `PGUP` and `TAB` `CTRL` `ALT` `~` `←` `↓` `→` `PGDN`.
-  `CTRL` and `ALT` apply to the next key, typed or tapped, and `ESC`,
-  `TAB`, `HOME`, `END`, arrows and page keys repeat while held
+- **Extra keys** - two rows below the terminal, `ESC` `/` `|` `-` `HOME`
+  `↑` `END` `PGUP` and `TAB` `CTRL` `ALT` `~` `←` `↓` `→` `PGDN`, in one
+  row where the window is wide, as with the phone on its side. `CTRL`
+  and `ALT` apply to the next key, typed or tapped, and `ESC`, `TAB`,
+  `HOME`, `END`, arrows and page keys repeat while held
 - **Saved hosts** - kept as `Host` blocks of `~/.ssh/config`: host name,
   user, port, identity file, local, remote and dynamic forwards, plus
   any other `ssh_config(5)` option. Other blocks, `Host *`, `Match` and
@@ -242,7 +243,9 @@ keys are encrypted and unlocked with it.
   the app's own fields. A session ending inside a full screen program, a
   connection lost in tmux for one, goes back to the main screen and its
   history, followed by what the program's screen showed last, where ssh
-  says why it ended
+  says why it ended. In a low window, the phone on its side with the
+  keyboard open for one, the title bar and its menu make room for the
+  terminal, and ssh's questions take the whole file browser
 - **Theme** - light or dark like the phone, with its accent color, the
   terminal included. On the light background, the palette colors too
   pale to read on it, yellow or white for one, are darkened for text
