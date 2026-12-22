@@ -501,7 +501,8 @@ The core tests include a fuzz test feeding the terminal random text,
 controls and escape sequences, 200 runs by default. A failure names the
 seed that replays it. The SFTP client tests run against
 `/usr/lib/openssh/sftp-server`, the Debian package
-`openssh-sftp-server`, and are skipped without it. For a longer search:
+`openssh-sftp-server`, and are skipped without it, or fail when `CI` is
+set, as it is in the workflow. For a longer search:
 
 ```sh
 RASSH_FUZZ_RUNS=5000 ./gradlew :core:test --tests '*TerminalFuzzTest' --rerun
