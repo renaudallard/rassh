@@ -3,6 +3,7 @@ package it.allard.rassh
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Base64
 
@@ -47,6 +48,17 @@ object Keys {
             .filter { it.isFile && isValidName(it.name) && isPrivateKey(it) }
             .map { it.name }
             .sorted()
+
+    /*
+     * Those that can move into the vault. Not one larger than fits the
+     * pipe to ssh-add, see MAX_SIZE, nor a link: deleting it would leave
+     * the key it names in clear. Nor one whose public key ssh cannot load,
+     * which could no longer be made from the key once in the vault.
+     */
+    fun movable(dir: File): List<String> = plaintext(dir).filter {
+        val file = File(dir, it)
+        hasPublicLine(dir, it) && file.length() <= MAX_SIZE && !Files.isSymbolicLink(file.toPath())
+    }
 
     /*
      * Private keys in clear in dir named in a way isValidName() refuses,

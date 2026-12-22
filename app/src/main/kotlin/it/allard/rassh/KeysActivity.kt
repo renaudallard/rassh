@@ -186,11 +186,10 @@ class KeysActivity : Activity() {
 
     /*
      * A new key could not be moved into a full vault and would stay in
-     * clear. Keys in clear with their public key are on their way there.
+     * clear. Those in clear that can move are on their way there.
      */
     private fun vaultFull(): Boolean {
-        val waiting = Keys.plaintext(paths.sshDir).count { Keys.hasPublicLine(paths.sshDir, it) }
-        if (vaultNames().size + waiting < Keys.MAX_COUNT) return false
+        if ((vaultNames() + Keys.movable(paths.sshDir)).distinct().size < Keys.MAX_COUNT) return false
         toast(getString(R.string.vault_full, Keys.MAX_COUNT))
         return true
     }

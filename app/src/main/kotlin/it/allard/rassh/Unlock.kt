@@ -230,27 +230,14 @@ fun Activity.setUpVault(vault: Vault, done: () -> Unit) {
  * dismissed instead when the prompt was closed, see withVaultKey().
  */
 fun Activity.protectKeys(paths: Paths, vault: Vault, dismissed: () -> Unit, done: (Boolean) -> Unit) {
-    /*
-     * Too large a key would fill its pipe to ssh-add before it reads, see
-     * Keys.MAX_SIZE. No fingerprint is asked for keys a full vault would
-     * refuse anyway.
-     */
     val stored = try {
         vault.names().toSet()
     } catch (e: IOException) {
         toast(getString(R.string.vault_error, e.message))
         return done(false)
     }
-    /*
-     * Not a link: deleting it would leave the key it names in clear. Nor
-     * one whose public key ssh cannot load, which could no longer be made
-     * from the key once in the vault.
-     */
-    val (taken, fresh) = Keys.plaintext(paths.sshDir).filter {
-        val file = File(paths.sshDir, it)
-        Keys.hasPublicLine(paths.sshDir, it) && file.length() <= Keys.MAX_SIZE &&
-            !Files.isSymbolicLink(file.toPath())
-    }.partition { it in stored }
+    val (taken, fresh) = Keys.movable(paths.sshDir).partition { it in stored }
+    /* No fingerprint is asked for keys a full vault would refuse anyway. */
     val pending = taken + fresh.take(maxOf(Keys.MAX_COUNT - stored.size, 0))
     if (pending.isEmpty()) return done(true)
     withVaultKey(vault, getString(R.string.protect_reason), { done(false) }, dismissed) { key ->
