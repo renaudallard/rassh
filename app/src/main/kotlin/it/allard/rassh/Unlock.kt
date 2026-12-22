@@ -337,7 +337,8 @@ fun useKeyNames(paths: Paths, names: List<String>) {
 fun rewriteIdentities(paths: Paths, files: Map<String, String>, certificates: Boolean = true) {
     if (files.isEmpty()) return
     /* The ways such a file can be written, kept as they are. */
-    fun spellings(file: String) = listOf("~/.ssh/$file", "%d/.ssh/$file", File(paths.sshDir, file).path)
+    fun spellings(file: String) =
+        listOf("~/.ssh/$file", "%d/.ssh/$file", "\${HOME}/.ssh/$file", File(paths.sshDir, file).path)
     val map = files.flatMap { (from, to) -> spellings(from).zip(spellings(to)) }.toMap()
     val text = paths.textOf(paths.config)
     val changed = SshConfig.replaceIdentities(text, map, certificates)
