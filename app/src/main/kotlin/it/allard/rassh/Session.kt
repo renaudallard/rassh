@@ -224,21 +224,21 @@ class Session(
     }
 
     /*
-     * Hang up the program and what it started on the terminal. What is
-     * still in its process group after a while is killed, as it would
-     * keep the reader thread and the terminal open, and so is the program
-     * itself: one ignoring the hangup, off the terminal, would go on
-     * outside any session. A job in a group of its own, from a shell
-     * with job control, is not reached. The child is reaped only once the
-     * terminal is released, its group id cannot be reused until then.
+     * Hang up the program and what it started on the terminal. When it
+     * still runs after a while, or something still holds the terminal,
+     * its process group is killed, the program leading it as well:
+     * ignoring the hangup, it would keep the reader thread and the
+     * terminal open or, off the terminal, go on outside any session. A
+     * job in a group of its own, from a shell with job control, is not
+     * reached. The child is reaped only once the terminal is released,
+     * its group id cannot be reused until then.
      */
     fun close() {
         isClosed = true
         if (isRunning) child.signal(SIGHUP)
         if (readerDone.count > 0L) child.signalGroup(SIGHUP)
         handler.postDelayed({
-            if (isRunning) child.signal(SIGKILL)
-            if (readerDone.count > 0L) child.signalGroup(SIGKILL)
+            if (isRunning || readerDone.count > 0L) child.signalGroup(SIGKILL)
         }, CLOSE_MILLIS)
     }
 
