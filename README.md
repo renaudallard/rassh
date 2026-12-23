@@ -322,7 +322,9 @@ to unlock it with its PIN. There is no PIN fallback.
   enrolling a new one should destroy the keys. Destroying them stops
   someone who learns the PIN from adding a finger to use them, at the
   cost of every stored key. Android then destroys them too when every
-  fingerprint is removed.
+  fingerprint is removed. They may also be told as lost while a sensor
+  does not work, on a phone with two strong ones for instance: if
+  nothing was changed, restart it before resetting the key storage.
 - Removing or resetting the screen lock always destroys them. Resetting
   the key storage then also removes their public keys and certificates.
 - A vault file too damaged to be read stops exports, imports and the
@@ -364,9 +366,10 @@ to unlock it with its PIN. There is no PIN fallback.
   was typed, or when the screen turns off, and the agent ends with the
   connection. A login that takes longer, such as one waiting on a
   passphrase or a new host key to be confirmed, goes on without them.
-  The Cancel button of the prompt, or an error such as too many
-  attempts, connects without them, for password logins, while closing it
-  with Back, leaving the app or turning the screen off connects nothing.
+  The Cancel button of the prompt, or an error such as too many attempts
+  or a sensor that does not work, connects without them, for password
+  logins, while closing it with Back, leaving the app or turning the
+  screen off connects nothing.
 
 Public keys stay in clear next to the vault. For an `IdentityFile` whose
 private key is gone, `ssh` takes the public key next to it and finds the

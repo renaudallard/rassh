@@ -59,7 +59,7 @@ fun Activity.withVaultKey(
     use: (ByteArray) -> Unit,
 ) {
     val cipher = ready ?: try {
-        vault.cipher()
+        cipherOf(vault)
     } catch (_: KeyPermanentlyInvalidatedException) {
         /* Once read: a connection would otherwise open over the dialog without keys. */
         vaultInvalidated(vault, invalidated)
@@ -123,13 +123,30 @@ fun Activity.withVaultKey(
 }
 
 /*
+ * vault.cipher(), its key not called invalid while the sensor cannot be
+ * used: Android does so then as well, and takes it again afterwards. It
+ * does not always tell, with a second sensor for one: the user is told to
+ * restart the phone before a reset.
+ */
+@Throws(IOException::class)
+private fun Context.cipherOf(vault: Vault): Cipher = try {
+    vault.cipher()
+} catch (e: KeyPermanentlyInvalidatedException) {
+    val biometric = strongBiometric()
+    if (vault.isSetUp && biometric != BiometricManager.BIOMETRIC_SUCCESS &&
+        biometric != BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED)
+        throw IOException("the fingerprint sensor cannot be used now")
+    throw e
+}
+
+/*
  * Call then, unless the vault key was invalidated, which is told first,
  * failed called once that is closed. then gets the cipher made to find
  * out, for withVaultKey(), null on other errors, which are left to it.
  */
 fun Activity.unlessInvalidated(vault: Vault, failed: () -> Unit, then: (Cipher?) -> Unit) {
     val cipher = try {
-        vault.cipher()
+        cipherOf(vault)
     } catch (_: KeyPermanentlyInvalidatedException) {
         vaultInvalidated(vault, failed)
         return
@@ -146,7 +163,7 @@ private fun Activity.vaultInvalidated(vault: Vault, closed: () -> Unit) =
     offerReset(if (holdsKeys(vault)) R.string.vault_invalidated else R.string.vault_invalidated_empty, {
         /* Not one set up anew meanwhile, from another screen. */
         try {
-            vault.cipher()
+            cipherOf(vault)
         } catch (_: KeyPermanentlyInvalidatedException) {
             vault.reset()
         }

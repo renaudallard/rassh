@@ -203,7 +203,7 @@
     <string name="vault_keep">Keep keys</string>
     <string name="vault_no_biometric">Set up a fingerprint in the phone settings to protect SSH keys. Until then they stay unencrypted.</string>
     <string name="vault_no_sensor">This phone has no fingerprint sensor strong enough to protect SSH keys, or Android does not let apps use it now. The keys stay unencrypted.</string>
-    <string name="vault_invalidated">The fingerprints or the screen lock changed, so the stored keys cannot be decrypted anymore and are lost. Reset the key storage to protect new keys.</string>
+    <string name="vault_invalidated">The fingerprints or the screen lock changed, so the stored keys cannot be decrypted anymore and are lost. Reset the key storage to protect new keys. If none of that happened, restart the phone first: a sensor may not be working.</string>
     <string name="vault_invalidated_empty">The fingerprints or the screen lock changed, the key storage cannot be used anymore. Reset it to protect new keys.</string>
     <string name="vault_damaged">The key storage is damaged and its keys can no longer be read. Resetting it deletes them for good. Their public keys stay in ~/.ssh, and their names stay taken until you remove those files.</string>
     <string name="vault_reset">Reset</string>
