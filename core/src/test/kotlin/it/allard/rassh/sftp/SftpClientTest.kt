@@ -181,6 +181,15 @@ class SftpClientTest {
     }
 
     @Test
+    fun isEmpty() {
+        assertTrue(sftp.isEmpty("$dir"))
+        File(dir, ".hidden").writeText("x")
+        assertFalse(sftp.isEmpty("$dir"))
+        assertEquals(SftpException.NO_SUCH_FILE, assertFailsWith<SftpException> { sftp.isEmpty("$dir/none") }.status)
+        assertFalse(sftp.isBroken)
+    }
+
+    @Test
     fun resumeDownload() {
         val data = Random(4).nextBytes(1_000_003)
         File(dir, "src").writeBytes(data)

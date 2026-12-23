@@ -152,6 +152,15 @@ class SftpFakeTest {
         }
     }
 
+    /* Not read any further, a listing without end does not matter. */
+    @Test(timeout = TIMEOUT)
+    fun isEmptyReadsTheFirstEntry() {
+        val fake = endless(1000) { "f$it" }
+        val client = SftpClient(fake.clientIn, fake.clientOut)
+        assertTrue(!client.isEmpty("/d"))
+        assertTrue(!client.isBroken)
+    }
+
     @Test(timeout = TIMEOUT)
     fun listSkipsNamesNoFileHas() {
         val names = listOf(".", "..", "", "/", "../up", "a/b", "/etc/passwd", "f", "...", "a b", "-r")

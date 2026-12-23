@@ -120,6 +120,7 @@
     <string name="not_downloaded">Not downloaded:\n%1$s</string>
     <string name="select_again">The browser was restarted meanwhile, select the files again</string>
     <string name="exists_already">%1$s exists already</string>
+    <string name="folder_not_empty">Folder not empty</string>
     <string name="error_file_name">Not a valid file name</string>
 
     <!-- Host editor -->

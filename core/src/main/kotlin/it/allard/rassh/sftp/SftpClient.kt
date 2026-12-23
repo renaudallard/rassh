@@ -50,6 +50,7 @@ class SftpException(val status: Int, message: String) : IOException(message) {
         const val EOF = 1
         const val NO_SUCH_FILE = 2
         const val PERMISSION_DENIED = 3
+        const val FAILURE = 4
     }
 }
 
@@ -149,6 +150,11 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
     @Throws(IOException::class)
     fun list(path: String): List<SftpEntry> = entries(handleOf(request(Writer(FXP_OPENDIR).string(path))))
 
+    /** Whether the directory path holds nothing, no more asked for once it has an entry. */
+    @Synchronized
+    @Throws(IOException::class)
+    fun isEmpty(path: String): Boolean = entries(handleOf(request(Writer(FXP_OPENDIR).string(path))), 1).isEmpty()
+
     /**
      * The canonical form of path and its entries, as realpath() and then
      * list() of what it gave, asked for together: a round trip less.
@@ -184,8 +190,8 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
         return Pair(dir, entries(handleOf(reply(open))))
     }
 
-    /* The entries of the directory open as handle, which is closed. */
-    private fun entries(handle: ByteArray): List<SftpEntry> {
+    /* The entries of the directory open as handle, which is closed, no more asked for once there are enough. */
+    private fun entries(handle: ByteArray, enough: Int = Int.MAX_VALUE): List<SftpEntry> {
         val entries = mutableListOf<SftpEntry>()
         var seen = 0
         var chars = 0L
@@ -219,6 +225,7 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
                 seen += count
                 /* Nor may a listing that never ends take all the memory, or go on when all of it is skipped. */
                 if (seen > MAX_ENTRIES || chars > MAX_CHARS) throw IOException("too many files")
+                if (entries.size >= enough) break
             }
         } finally {
             if (!isBroken) {

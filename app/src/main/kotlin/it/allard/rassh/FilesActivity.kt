@@ -1155,7 +1155,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
             .setPositiveButton(R.string.delete) { _, _ ->
                 val c = client() ?: return@setPositiveButton
                 val refused = Refusals()
-                /* As a transfer: one request each, which may take long and should be seen and stopped. */
+                /* As a transfer: a round trip or three each, which may take long and should be seen and stopped. */
                 transfer(getString(R.string.deleting), { progress, _, sized ->
                     sized(picked.size.toLong())
                     for ((i, e) in picked.withIndex()) {
@@ -1178,7 +1178,6 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
     private fun delete(e: SftpEntry, dir: String) {
         client() ?: return
         AlertDialog.Builder(this)
-            /* sftp-server tells a folder not empty as a mere failure. */
             .setMessage(getString(if (e.attrs.isDirectory) R.string.delete_folder else R.string.delete_file,
                 shownName(e.name)))
             .setPositiveButton(R.string.delete) { _, _ -> change(dir) { remove(it, e, dir) } }
@@ -1216,9 +1215,15 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
             .show()
     }
 
+    /*
+     * A folder only once seen empty, as the user was told: some servers,
+     * the one of the Pterodactyl game panel, delete all it holds with it.
+     */
     private fun remove(c: SftpClient, e: SftpEntry, dir: String) {
         val p = path(dir, e.name)
-        if (e.attrs.isDirectory) c.rmdir(p) else c.remove(p)
+        if (!e.attrs.isDirectory) return c.remove(p)
+        if (!c.isEmpty(p)) throw SftpException(SftpException.FAILURE, getString(R.string.folder_not_empty))
+        c.rmdir(p)
     }
 
     private fun newFolder() {
