@@ -12,6 +12,8 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
@@ -70,11 +72,11 @@ class Session(
 
     private val child: Child
     private val pty: ParcelFileDescriptor
-    private val output: FileOutputStream
+    /* A channel, an interrupt ends a write waiting for room in it, see read(). */
+    private val output: FileChannel
 
-    /* Writes, resizes and the final close are serialized here. */
+    /* Writes and resizes are serialized here, the terminal is closed once it ended. */
     private val writer = Executors.newSingleThreadExecutor()
-    private var closed = false
     private val handler = Handler(Looper.getMainLooper())
     private val updatePending = AtomicBoolean()
     /* The last title the program set, shown by one post however many come. */
@@ -139,7 +141,7 @@ class Session(
         dataInput = fromProgram?.let { ParcelFileDescriptor.AutoCloseInputStream(it[0]) }
         pty = ParcelFileDescriptor.adoptFd(r[0])
         child = Child(r[1])
-        output = FileOutputStream(pty.fileDescriptor)
+        output = FileOutputStream(pty.fileDescriptor).channel
         thread(name = "session-$id-read") { read() }
         thread(name = "session-$id-wait") {
             val status = try {
@@ -188,7 +190,8 @@ class Session(
         }
         val queued = submit {
             try {
-                if (!closed) output.write(data)
+                val left = ByteBuffer.wrap(data)
+                while (left.hasRemaining()) output.write(left)
             } catch (_: IOException) {
             } finally {
                 pending.addAndGet(-data.size)
@@ -206,7 +209,7 @@ class Session(
         }
         submit {
             try {
-                if (!closed) Pty.setWindowSize(pty.fd, rows, columns)
+                Pty.setWindowSize(pty.fd, rows, columns)
             } catch (_: IOException) {
             }
         }
@@ -260,14 +263,18 @@ class Session(
             /* EIO once the program and its children closed the terminal. */
         }
         readerDone.countDown()
-        submit {
-            closed = true
-            try {
-                pty.close()
-            } catch (_: IOException) {
-            }
+        /*
+         * A write of more than the terminal holds waits for a program to
+         * read it, also once the last one left, as long as this end is
+         * open: interrupted, or it would keep the session for ever.
+         */
+        writer.shutdownNow()
+        writer.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS)
+        try {
+            output.close()
+            pty.close()
+        } catch (_: IOException) {
         }
-        writer.shutdown()
     }
 
     /* False when the writer is shut down. */
