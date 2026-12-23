@@ -35,9 +35,14 @@ private const val KNOWN_HOSTS2 = "known_hosts2"
  * not happen, a new file is deleted, one replaced only once written to.
  */
 fun Activity.exportTo(uri: Uri, paths: Paths, vault: Vault) {
+    /* Past this screen, swiped from the recent apps with the passphrase asked or the export on its way. */
+    val kept = keepAccess(listOf(uri), true)
     /* In a thread, a provider may be slow to answer, a cloud one for instance. */
     fun discard() {
-        thread(name = "discard") { if (isEmptyDocument(uri)) deleteDocument(uri) }
+        thread(name = "discard") {
+            if (isEmptyDocument(uri)) deleteDocument(uri)
+            if (kept) doneWith(listOf(uri), true)
+        }
     }
     /* A vault it cannot read is said before the passphrase is asked. */
     val names = try {
@@ -100,11 +105,12 @@ fun Activity.exportTo(uri: Uri, paths: Paths, vault: Vault) {
                     null
                 } catch (e: Exception) {
                     if (!isFileError(e)) throw e
-                    if (opened) deleteDocument(uri) else discard()
+                    if (opened || isEmptyDocument(uri)) deleteDocument(uri)
                     e.reason
                 } finally {
                     items.forEach { it.data.fill(0) }
                     pass.fill('\u0000')
+                    if (kept) doneWith(listOf(uri), true)
                 }
                 runOnUiThread {
                     if (dialog.isShowing) dialog.dismiss()

@@ -311,8 +311,14 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
         val (code, data) = pendingResult ?: return
         pendingResult = null
         val uri = data.data ?: return
+        if (code != REQUEST_DOWNLOAD) return
+        /* Past this screen, which may close before that is done. */
+        val kept = keepAccess(listOf(uri), true)
         /* On the worker, as the provider may be slow, which shutdown() lets finish. */
-        if (code == REQUEST_DOWNLOAD) worker.execute { if (isEmptyDocument(uri)) deleteDocument(uri) }
+        worker.execute {
+            if (isEmptyDocument(uri)) deleteDocument(uri)
+            if (kept) doneWith(listOf(uri), true)
+        }
     }
 
     /*

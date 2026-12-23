@@ -56,7 +56,7 @@ private val lock = Any()
 /* The hosts whose transfer cut short a browser goes on with, and that transfer, under lock. */
 private val resuming = HashMap<String, String>()
 
-/* How many running transfers use each file they kept the right to, under lock. */
+/* How many running transfers and exports use each file they kept the right to, under lock. */
 private val inUse = HashMap<Uri, Int>()
 
 /*
@@ -222,9 +222,9 @@ fun Context.dropResumables(keep: Set<String> = emptySet()) {
 }
 
 /*
- * Keep the right to uris past the screen for a transfer, which tells
- * when it is done with them with doneWith(). false when a provider does
- * not let it.
+ * Keep the right to uris past the screen for a transfer or an export,
+ * which tells when it is done with them with doneWith(). false when a
+ * provider does not let it.
  */
 fun Context.keepAccess(uris: List<Uri>, write: Boolean): Boolean {
     synchronized(lock) {
@@ -245,7 +245,7 @@ fun Context.keepAccess(uris: List<Uri>, write: Boolean): Boolean {
     }
 }
 
-/* A transfer is done with the files of keepAccess(), see letGo(). */
+/* A transfer or an export is done with the files of keepAccess(), see letGo(). */
 fun Context.doneWith(uris: List<Uri>, write: Boolean) {
     synchronized(lock) {
         for (uri in uris) {
@@ -257,8 +257,9 @@ fun Context.doneWith(uris: List<Uri>, write: Boolean) {
 }
 
 /*
- * Let go of uris but for those another transfer uses or one cut short to
- * any host needs: the app holds one right to a file, however many keep it.
+ * Let go of uris but for those still in use or needed by a transfer cut
+ * short to any host: the app holds one right to a file, however many
+ * keep it.
  */
 fun Context.letGo(uris: List<Uri>, write: Boolean) {
     synchronized(lock) {
@@ -268,8 +269,8 @@ fun Context.letGo(uris: List<Uri>, write: Boolean) {
 }
 
 /*
- * Let go of the files no transfer needs, kept by one that ended without
- * telling, as when the app was killed during it.
+ * Let go of the files nothing needs, kept by a transfer or an export that
+ * ended without telling, as when the app was killed during it.
  */
 fun Context.letGoUnneeded() {
     synchronized(lock) {
@@ -279,7 +280,7 @@ fun Context.letGoUnneeded() {
     }
 }
 
-/* The files the transfers running or cut short need, called under lock. */
+/* The files in use and those the transfers cut short need, called under lock. */
 private fun Context.needed(): Set<Uri> = recorded() + inUse.keys
 
 /* The files the transfers cut short need, called under lock. */
