@@ -240,9 +240,10 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
                     break
                 }
                 expect(r, FXP_NAME)
-                /* The end comes as a status, nothing more would ask the same again forever. */
                 val count = r.body.u32()
-                if (count < 1) throw IOException("empty reply")
+                /* The end comes as a status, but for Erlang's server in an empty folder. */
+                if (count == 0) break
+                if (count < 0) throw IOException("bad count")
                 repeat(count) {
                     val name = r.body.name()
                     /* The ls -l line, not used. */

@@ -143,14 +143,15 @@ class SftpFakeTest {
 
     @Test(timeout = TIMEOUT)
     fun listEnds() {
-        for ((count, error) in listOf(0 to "empty reply", 1000 to "too many files")) {
-            /* Names the listing skips must not keep it going either. */
-            for (name in listOf<(Int) -> String>({ "f$it" }, { "" }, { "../f$it" })) {
-                val fake = endless(count, name)
-                val client = SftpClient(fake.clientIn, fake.clientOut)
-                assertEquals(error, assertFailsWith<java.io.IOException> { client.list("/d") }.message)
-            }
+        /* Names the listing skips must not keep it going either. */
+        for (name in listOf<(Int) -> String>({ "f$it" }, { "" }, { "../f$it" })) {
+            val fake = endless(1000, name)
+            val client = SftpClient(fake.clientIn, fake.clientOut)
+            assertEquals("too many files", assertFailsWith<java.io.IOException> { client.list("/d") }.message)
         }
+        /* No entry at all is the end too, Erlang's server answers so for an empty folder. */
+        val fake = endless(0) { "" }
+        assertEquals(0, SftpClient(fake.clientIn, fake.clientOut).list("/d").size)
     }
 
     /* A status with its code alone, as Cisco's servers send it. */
