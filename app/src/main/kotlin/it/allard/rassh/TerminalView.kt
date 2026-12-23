@@ -105,7 +105,7 @@ class TerminalView(context: Context, attrs: AttributeSet?) : View(context, attrs
      */
     private val onLight = Color.luminance(background) > 0.5f
     private val readable = if (onLight) IntArray(256) { darkened(PALETTE[it], background) } else PALETTE
-    private val selectionColor = context.themeColor(android.R.attr.colorAccent) and 0xffffff or SELECTION_ALPHA
+    private val selectionColor = context.selectedColor()
     /* The colors of a cell, set by cellColors. */
     private var cellFg = 0
     private var cellBg = 0
@@ -886,7 +886,6 @@ class TerminalView(context: Context, attrs: AttributeSet?) : View(context, attrs
         const val MIN_FONT_SIZE = 6f
         const val MAX_FONT_SIZE = 40f
         private const val DIM_ALPHA = 0x99
-        private const val SELECTION_ALPHA = 0x66 shl 24
         private const val ITALIC_SKEW = -0.25f
         private const val MENU_COPY = 1
         private const val MENU_PASTE = 2

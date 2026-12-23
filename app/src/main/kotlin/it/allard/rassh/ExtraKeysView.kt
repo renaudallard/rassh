@@ -151,7 +151,7 @@ class ExtraKeysView(context: Context, attrs: AttributeSet?) : LinearLayout(conte
 
     private fun refresh() {
         for ((mask, v) in modifierViews) {
-            if (modifiers and mask != 0) v.setBackgroundColor(context.themeColor(android.R.attr.colorAccent))
+            if (modifiers and mask != 0) v.setBackgroundColor(context.selectedColor())
             else v.setBackgroundResource(R.drawable.key_background)
         }
     }

@@ -13,6 +13,8 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.res.AssetFileDescriptor
 import android.database.SQLException
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.os.BadParcelableException
 import android.os.Bundle
@@ -74,6 +76,15 @@ fun Context.themeColor(attr: Int): Int {
         a.recycle()
     }
 }
+
+/*
+ * Drawn behind a row, a key or a text selected, the accent color faint
+ * enough to read them on: in full, as Android has it for a row, it hides
+ * the light text of the dark theme.
+ */
+fun Context.selectedColor(): Int = themeColor(android.R.attr.colorAccent) and 0xffffff or SELECTED_ALPHA
+
+private const val SELECTED_ALPHA = 0x66 shl 24
 
 /** A single line field for a file name or path, without suggestions. */
 fun Context.pathField(text: String): EditText {
@@ -202,8 +213,9 @@ class TwoLineAdapter(private val context: Context) : BaseAdapter() {
     override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
         val v = convertView
             ?: LayoutInflater.from(context).inflate(android.R.layout.simple_list_item_2, parent, false).apply {
-                background = context.obtainStyledAttributes(intArrayOf(android.R.attr.activatedBackgroundIndicator))
-                    .use { it.getDrawable(0) }
+                background = StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_activated), ColorDrawable(context.selectedColor()))
+                }
             }
         v.isActivated = position == held
         v.findViewById<TextView>(android.R.id.text1).text = items[position].first
