@@ -135,8 +135,14 @@ fun Activity.unlessInvalidated(vault: Vault, failed: () -> Unit, then: (Cipher?)
 /* closed is called once the dialog is gone. */
 private fun Activity.vaultInvalidated(vault: Vault, closed: () -> Unit = {}) =
     /* Not telling of keys lost when there were none, as after deleting them all. */
-    offerReset(if (holdsKeys(vault)) R.string.vault_invalidated else R.string.vault_invalidated_empty,
-        vault::reset, closed)
+    offerReset(if (holdsKeys(vault)) R.string.vault_invalidated else R.string.vault_invalidated_empty, {
+        /* Not one set up anew meanwhile, from another screen. */
+        try {
+            vault.cipher()
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            vault.reset()
+        }
+    }, closed)
 
 /**
  * Say that the names of the vault could not be read. A damaged one stops
