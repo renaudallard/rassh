@@ -166,6 +166,13 @@ class Session(
             handler.post { finished(status) }
             /* Not before: close() signals the group while the terminal is held. */
             readerDone.await()
+            /*
+             * A program started in the background as the terminal went
+             * misses its hangup: a shell's child still has the handler of
+             * the shell until it runs the program. The agent of
+             * withAgent() would stay for good, the keys in its pipes.
+             */
+            child.signalGroup(SIGHUP)
             try {
                 child.reap()
             } catch (_: IOException) {
