@@ -103,12 +103,7 @@ class HostActivity : KeyboardActivity() {
             else original?.let { config.find(it)?.other?.filter { line -> isComment(line) }?.let { ArrayList(it) } }
         actionBar?.setTitle(if (original == null) R.string.new_host else R.string.edit_host)
 
-        /* A key both in clear and in the vault, from a move cut short, is listed once. */
-        identities = (Keys.plaintext(paths.sshDir) + try {
-            Vault(paths).names()
-        } catch (_: IOException) {
-            emptyList()
-        }).distinct().map { "~/.ssh/$it" }
+        identities = keys()
         /* Kept by name across a recreation, the keys may have changed since. */
         val chosen = savedInstanceState?.getString(STATE_IDENTITY) ?: host.identityFile
         if (chosen.isNotEmpty() && chosen !in identities)
@@ -169,6 +164,13 @@ class HostActivity : KeyboardActivity() {
     }
 
     private fun isComment(line: String) = line.trimStart().startsWith("#")
+
+    /* One both in clear and in the vault, from a move cut short, is listed once. */
+    private fun keys(): List<String> = (Keys.plaintext(paths.sshDir) + try {
+        Vault(paths).names()
+    } catch (_: IOException) {
+        emptyList()
+    }).distinct().map { "~/.ssh/$it" }
 
     /*
      * The host as ssh reads it, compared with what the editor loaded,
@@ -322,6 +324,12 @@ class HostActivity : KeyboardActivity() {
             ok = false
         }
         val selected = identity.selectedItemPosition
+        val key = if (selected > 0) identities[selected - 1] else ""
+        /* Renamed or deleted on the Keys screen since the editor listed it. */
+        if (key.isNotEmpty() && key != saved?.identityFile && key !in keys()) {
+            toast(getString(R.string.host_changed, key))
+            return
+        }
         val restrict = selected > 0 && only.isChecked
         if (restrict && lines(other).any { keyword(it) == "identitiesonly" }) {
             other.error = getString(R.string.error_only)
@@ -350,7 +358,7 @@ class HostActivity : KeyboardActivity() {
             hostName = h,
             user = u,
             port = p,
-            identityFile = if (selected > 0) identities[selected - 1] else "",
+            identityFile = key,
             localForwards = lines(local),
             remoteForwards = lines(remote),
             dynamicForwards = lines(dynamic),
