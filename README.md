@@ -322,8 +322,9 @@ to unlock it with its PIN. There is no PIN fallback.
   enrolling a new one should destroy the keys. Destroying them stops
   someone who learns the PIN from adding a finger to use them, at the
   cost of every stored key. Android then destroys them too when every
-  fingerprint is removed. They may also be told as lost while a sensor
-  does not work, on a phone with two strong ones for instance: if
+  fingerprint is removed, and when a face is added on a phone that rates
+  it as strong as a fingerprint. They may also be told as lost while a
+  sensor does not work, on a phone with two strong ones for instance: if
   nothing was changed, restart it before resetting the key storage.
 - Removing or resetting the screen lock always destroys them. Resetting
   the key storage then also removes their public keys and certificates.
