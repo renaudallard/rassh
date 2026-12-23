@@ -178,16 +178,17 @@ keys are encrypted and unlocked with it.
   browser connects to that host, the last one cut short there only. A
   download goes on if the file did not change on the server and the one
   on the phone is a regular file it can append to that did not change,
-  its size and time checked. Changed on the phone, it is left alone and
-  the download stops, as it may be another file now. An upload goes on
-  if the file on the phone is a regular file that did not change, its
-  size, time and the SHA-256 of what was sent checked, and the server
-  holds no more than was sent, nor less than all but its last 2 MiB, nor
-  just as much as the file being replaced, which some servers keep until
-  the end. It writes again the last 2 MiB the server holds, as some of
-  the 64 requests of 32 KiB in flight may not have landed, and once done
-  reads back up to 32 KiB of what comes before them, the last piece that
-  is not all zeros: if the server lost it, as SeaweedFS did before 4.49,
+  its size and time checked. Changed on the phone, also by an earlier
+  resume the app was killed in, it is left alone and the download stops,
+  as it may be another file now. An upload goes on if the file on the
+  phone is a regular file that did not change, its size, time and the
+  SHA-256 of what was sent checked, and the server holds no more than
+  was sent, nor less than all but its last 2 MiB, nor just as much as
+  the file being replaced, which some servers keep until the end. It
+  writes again the last 2 MiB the server holds, as some of the 64
+  requests of 32 KiB in flight may not have landed, and once done reads
+  back up to 32 KiB of what comes before them, the last piece that is
+  not all zeros: if the server lost it, as SeaweedFS did before 4.49,
   the upload fails and has to be done again. Otherwise, or on a server
   that empties any file it opens to write, the file starts again. A file
   of its name on the server that the upload could not have left, nor was
@@ -285,7 +286,7 @@ from the other. It needs Android 13 or newer on an `arm64-v8a` device.
 | Permission | Why |
 | --- | --- |
 | Internet | Connecting to servers |
-| Local network | Reaching hosts on the LAN, asked on Android 17 and later |
+| Local network | Reaching hosts on the LAN, asked on Android 17 and later as access to nearby devices |
 | Notifications | Showing the notification of the open sessions, which stay open without it |
 | Foreground service | Keeping sessions open in the background |
 | Biometric | Unlocking the encrypted keys |
@@ -293,9 +294,10 @@ from the other. It needs Android 13 or newer on an `arm64-v8a` device.
 | All files access | Reading and writing your files with sftp, scp and the local shell, asked each time sftp or scp starts without it, which can go on in the app's private directory instead |
 
 On Android 17 hosts on the LAN (RFC 1918, CGNAT and link-local addresses,
-and IPv6 ones with the prefix of the phone's own there) cannot be reached
-without the local network permission. Hosts reached through a VPN or the
-mobile network, and port forwards on 127.0.0.1, do not need it.
+and IPv6 ones with the prefix of the phone's own there), and those in the
+subnet of the phone's own address on a VPN, cannot be reached without the
+local network permission. Other hosts reached through a VPN or the mobile
+network, and port forwards on 127.0.0.1, do not need it.
 
 Local and dynamic forwards listen on 127.0.0.1 and ::1 unless a bind
 address or `GatewayPorts` says otherwise, and Android shares those
@@ -612,6 +614,10 @@ most. JuiceSSH is no longer on Google Play.
 - No FIDO security keys and no PKCS#11
 - No mosh
 - No mouse reporting
+- A connection kept by `ControlPersist` goes on once its session ended,
+  but not one through `ProxyJump` or a `ProxyCommand`: the program making
+  the hop ends with the session. `ssh -f` from quick connect may end with
+  it too. Made in the local shell, they all go on
 - Combining characters are not rendered
 - Screen readers such as TalkBack do not read the terminal output
 - Saving a host writes its host name, user, port, identity file and
