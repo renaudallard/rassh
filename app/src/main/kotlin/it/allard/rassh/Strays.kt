@@ -40,8 +40,9 @@ private fun stat(pid: Int): Stat? {
     if (start < 0 || end < start || end + 2 > text.length) return null
     val f = text.substring(end + 2).split(' ')
     return try {
+        /* One without a parent was reaped as this was read. */
         Stat(text.substring(start + 1, end), f[0][0], f[1].toInt(), f[2].toInt(), f[3].toInt(), f[5].toInt(),
-            f[19].toLong())
+            f[19].toLong()).takeIf { it.ppid != 0 }
     } catch (_: NumberFormatException) {
         null
     } catch (_: IndexOutOfBoundsException) {
@@ -79,7 +80,10 @@ fun strays(): List<Stray> {
     val stats = File("/proc").list().orEmpty().mapNotNull { it.toIntOrNull() }
         .filter { it != me && owner(it) == uid }
         .mapNotNull { pid -> stat(pid)?.let { pid to it } }.toMap()
+    val own = stat(me)?.session
     fun inSession(pid: Int, s: Stat): Boolean {
+        /* One the app is just starting has no session of its own yet, see forkpty() in native/pty.c. */
+        if (s.ppid == me && s.session == own) return true
         val leader = stats[s.session] ?: return false
         return leader.ppid == me && leader.state != 'Z' && (pid == s.session || s.pgrp == s.tpgid)
     }
