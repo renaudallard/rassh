@@ -213,6 +213,14 @@ class TerminalTest {
         assertEquals("\u001b[3;4R\u001b[0n\u001b[?62;22c", replies.toString())
     }
 
+    /* emacs asks for the background from version 242 on only. */
+    @Test
+    fun tellsItsVersion() {
+        val t = term()
+        t.put("\u001b[>c\u001b[>0c")
+        assertEquals("\u001b[>0;276;0c".repeat(2), replies.toString())
+    }
+
     @Test
     fun titles() {
         val t = term()

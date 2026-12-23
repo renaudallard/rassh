@@ -549,7 +549,13 @@ class Terminal(
             return
         }
         if (prefix == '>'.code) {
-            if (c == 'c'.code && intermediate == 0) reply("\u001b[>0;0;0c")
+            /*
+             * As an xterm new enough for emacs to ask for the background,
+             * 242, which it takes for light otherwise, and too old for vim
+             * to ask for the cursor's shape, 279. Not the 41 of xterm
+             * itself, tmux then expects left and right margins.
+             */
+            if (c == 'c'.code && intermediate == 0) reply("\u001b[>0;276;0c")
             return
         }
         if (prefix != 0) return
