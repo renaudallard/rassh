@@ -217,8 +217,10 @@ fun Context.deletePartial(d: Resumable.Download) {
 
 /* Drop the transfers cut short to every host but those of keep, see dropResumable(). */
 fun Context.dropResumables(keep: Set<String> = emptySet()) {
-    for (host in getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.keys)
-        if (host !in keep) dropResumable(host)
+    /* Those there now: another transfer may be cut short while a slow provider deletes the file of one. */
+    val old = getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.keys.filter { it !in keep }
+        .mapNotNull { host -> resumable(host)?.let { host to it } }
+    for ((host, r) in old) dropResumable(host, r)
 }
 
 /*
