@@ -209,13 +209,13 @@ class SftpClientTest {
         remote.writeBytes(data.copyOf(cut).also { it.fill(0, cut - 100_000, cut - 50_000) })
         var first = -1L
         val sent = cut + 100_000L
-        sftp.resumeUpload(ByteArrayInputStream(data), data.size.toLong(), sent, "$dir/dst", { if (first < 0) first = it; true })
+        sftp.resumeUpload(ByteArrayInputStream(data), data.size.toLong(), sent, -1, "$dir/dst", { if (first < 0) first = it; true })
         assertContentEquals(data, remote.readBytes())
         assertEquals(cut - SftpClient.IN_FLIGHT, first)
         /* Longer than what was sent, the upload did not write all of it: written from the start. */
         remote.writeBytes(Random(6).nextBytes(cut + 200_000))
         first = -1
-        sftp.resumeUpload(ByteArrayInputStream(data), data.size.toLong(), sent, "$dir/dst", { if (first < 0) first = it; true })
+        sftp.resumeUpload(ByteArrayInputStream(data), data.size.toLong(), sent, -1, "$dir/dst", { if (first < 0) first = it; true })
         assertContentEquals(data, remote.readBytes())
         assertEquals(0, first)
         /* Shorter than the writes before those in flight, another file: written from the start. */
@@ -223,12 +223,18 @@ class SftpClientTest {
         val bigSent = 8_000_000L
         remote.writeBytes(Random(8).nextBytes(5_000_000))
         first = -1
-        sftp.resumeUpload(ByteArrayInputStream(big), big.size.toLong(), bigSent, "$dir/dst", { if (first < 0) first = it; true })
+        sftp.resumeUpload(ByteArrayInputStream(big), big.size.toLong(), bigSent, -1, "$dir/dst", { if (first < 0) first = it; true })
         assertContentEquals(big, remote.readBytes())
+        assertEquals(0, first)
+        /* As long as the file it replaces, which a server may keep until the end: written from the start. */
+        remote.writeBytes(Random(9).nextBytes(cut))
+        first = -1
+        sftp.resumeUpload(ByteArrayInputStream(data), data.size.toLong(), sent, cut.toLong(), "$dir/dst", { if (first < 0) first = it; true })
+        assertContentEquals(data, remote.readBytes())
         assertEquals(0, first)
         /* Gone, it is made again. */
         remote.delete()
-        sftp.resumeUpload(ByteArrayInputStream(data), data.size.toLong(), sent, "$dir/dst")
+        sftp.resumeUpload(ByteArrayInputStream(data), data.size.toLong(), sent, -1, "$dir/dst")
         assertContentEquals(data, remote.readBytes())
         assertFalse(sftp.isBroken)
     }

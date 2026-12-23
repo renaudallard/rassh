@@ -978,7 +978,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
     /*
      * The file cut short may be another one now, which the upload would
      * start over, and the files after it may have come to exist since:
-     * asked about as for a new upload.
+     * asked about as for a new upload. Not the one it was to replace.
      */
     private fun resumeUpload(r: Resumable.Upload) {
         val c = client() ?: return
@@ -986,7 +986,8 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
             val cut = r.names.getOrNull(r.index)?.let { path(r.dir, it) }
             /* Without the length, cut before the first write or not from a regular file, only what was sent. */
             val known = if (r.length < 0) r.sent else minOf(r.length, r.sent)
-            val other = cut != null && exists(c, cut) && sizeOf(c, cut)?.let { SftpClient.mayHold(it, known) } != true
+            val other = cut != null && exists(c, cut) &&
+                sizeOf(c, cut)?.let { it == r.replaced || SftpClient.mayHold(it, known) } != true
             other || c.exist(r.names.drop(r.index + 1).map { path(r.dir, it) }).any { it }
         }) { clash ->
             /* Only the file cut short is replaced, unless agreed to. */
@@ -1045,12 +1046,18 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
             var verified = false
             /* Where it started, -1 before the upload chose, the server file untouched then. */
             var start = -1L
+            /* The size of the file it replaces, -1 for none. */
+            var replaced = -1L
             try {
                 while (index < uris.size) {
                     val path = path(dir, names[index])
                     length = -1
                     verified = false
                     start = -1
+                    /* Not those of the file before, should the connection end with the request. */
+                    hashing = null
+                    replaced = -1
+                    if (names[index] in replace) replaced = sizeOf(c, path) ?: -1
                     val afd = openDocument(uris[index], "r")
                     /* The stream closes afd, whatever fails. */
                     Hashing(afd.createInputStream()).also { hashing = it }.use { input ->
@@ -1072,7 +1079,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                             progress(bytes)
                         }
                         if (resumed != null && file != null && same)
-                            c.resumeUpload(input, file.first, resumed.sent, path, counted)
+                            c.resumeUpload(input, file.first, resumed.sent, resumed.replaced, path, counted)
                         else
                             c.upload(input, path, names[index] in replace, counted)
                     }
@@ -1096,8 +1103,9 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                         (start == -1L || verified && start != 0L && h != null && h.count < resumed.sent))
                         keepResumable(host, resumed)
                     else
+                        /* Gone on with, the file there was the upload's own already. */
                         keepResumable(host, Resumable.Upload(dir, uris, names, index, length, modified,
-                            h?.count ?: 0, h?.hex() ?: ""))
+                            h?.count ?: 0, h?.hex() ?: "", if (resumed != null && start > 0) resumed.replaced else replaced))
                 } else
                     ended(host, resumed)
                 throw e

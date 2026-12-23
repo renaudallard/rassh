@@ -334,7 +334,7 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
     @Synchronized
     @Throws(IOException::class)
     fun upload(input: InputStream, path: String, replace: Boolean = true, progress: (Long) -> Boolean = { true }) {
-        put(input, path, progress, -1, replace)
+        put(input, path, progress, -1, -1, replace)
     }
 
     /**
@@ -344,16 +344,20 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
      * flight then may have landed in any order, a hole may be left among
      * them. Uploaded from the start when the file is gone, holds more than
      * was sent, which the upload did not write, or less than the writes
-     * before those in flight, which it had: another file took its place.
+     * before those in flight, which it had: another file took its place. So
+     * too when it is as long as the one replaced, replaced bytes, -1 for
+     * none: some servers keep that one until the upload is complete.
      */
     @Synchronized
     @Throws(IOException::class)
-    fun resumeUpload(input: InputStream, length: Long, sent: Long, path: String, progress: (Long) -> Boolean = { true }) {
-        put(input, path, progress, minOf(length, sent), true)
+    fun resumeUpload(input: InputStream, length: Long, sent: Long, replaced: Long, path: String,
+        progress: (Long) -> Boolean = { true }) {
+        put(input, path, progress, minOf(length, sent), replaced, true)
     }
 
-    /* As upload(), resumed when known, the bytes of input the server may have, is not -1. */
-    private fun put(input: InputStream, path: String, progress: (Long) -> Boolean, known: Long, replace: Boolean) {
+    /* As upload(), resumed when known, the bytes of input the server may have, is not -1, see resumeUpload(). */
+    private fun put(input: InputStream, path: String, progress: (Long) -> Boolean, known: Long, replaced: Long,
+        replace: Boolean) {
         val existed = try {
             lstat(path)
             true
@@ -373,7 +377,7 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
             if (target?.permissions != null && !target.isFile) throw IOException("not a regular file")
             size = target?.size
         }
-        val offset = size?.takeIf { mayHold(it, known) }?.let { maxOf(0L, it - IN_FLIGHT) } ?: 0L
+        val offset = size?.takeIf { it != replaced && mayHold(it, known) }?.let { maxOf(0L, it - IN_FLIGHT) } ?: 0L
         /*
          * Stopped before it began, as between the files of an upload, it
          * must not truncate one: seen right before the open.
