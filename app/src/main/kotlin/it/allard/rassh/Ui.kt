@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.res.AssetFileDescriptor
+import android.content.res.Configuration
 import android.database.SQLException
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.StateListDrawable
@@ -66,6 +67,15 @@ fun View.padForInsets() {
 fun Activity.hideOverlays() {
     window.setHideOverlayWindows(true)
 }
+
+/*
+ * Keep the theme a screen starts with, to call from attachBaseContext().
+ * One that is not recreated when the phone turns dark or light, see the
+ * manifest, would otherwise draw what it adds later, rows and dialogs, in
+ * the colors of the new theme on the background of the old one.
+ */
+fun Activity.keepTheme(base: Context) =
+    applyOverrideConfiguration(Configuration().apply { uiMode = base.resources.configuration.uiMode })
 
 /** A color of the current theme, light or dark like the phone. */
 fun Context.themeColor(attr: Int): Int {

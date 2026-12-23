@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -45,6 +46,11 @@ class KeysActivity : Activity() {
     /* Keys imported while the screen was away, their public keys are made on return. */
     private val deriveLater = mutableListOf<String>()
     private val binding = ServiceBinding(this) {}
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        keepTheme(base)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

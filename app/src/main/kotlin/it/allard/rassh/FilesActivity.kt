@@ -2,6 +2,7 @@ package it.allard.rassh
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -99,6 +100,11 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
     private var selection: ActionMode? = null
     /* Back ends a selection first, as it would otherwise go up a folder or leave, see back(). */
     private val endOnBack = OnBackInvokedCallback { selection?.finish() }
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        keepTheme(base)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
