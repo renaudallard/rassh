@@ -2,7 +2,6 @@ package it.allard.rassh
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -40,7 +39,7 @@ import javax.crypto.Cipher
 import kotlin.concurrent.thread
 import kotlin.math.abs
 
-class MainActivity : Activity(), SessionService.Listener {
+class MainActivity : KeyboardActivity(), SessionService.Listener {
     private lateinit var paths: Paths
     private lateinit var vault: Vault
     private var declined = emptySet<String>()

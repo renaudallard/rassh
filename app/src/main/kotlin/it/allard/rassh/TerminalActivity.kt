@@ -1,6 +1,5 @@
 package it.allard.rassh
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
@@ -14,7 +13,7 @@ import android.widget.Toolbar
 import java.text.DateFormat
 import java.util.Date
 
-class TerminalActivity : Activity(), Session.Listener, SessionService.Listener {
+class TerminalActivity : KeyboardActivity(), Session.Listener, SessionService.Listener {
     private lateinit var terminal: TerminalView
     private val binding = ServiceBinding(this) { attach(it) }
     private var session: Session? = null

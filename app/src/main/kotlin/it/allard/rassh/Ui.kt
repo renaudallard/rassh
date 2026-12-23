@@ -171,6 +171,36 @@ fun Context.onlyDocuments(data: Intent): Boolean {
     return false
 }
 
+/**
+ * A screen that shows the keyboard again when it is recreated with it
+ * up, for another theme for one, which Android 17 no longer does itself.
+ */
+abstract class KeyboardActivity : Activity() {
+    private var keyboard = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        keyboard = savedInstanceState?.getBoolean(STATE_KEYBOARD) == true
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_KEYBOARD, window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true)
+    }
+
+    /* Once it has the focus, the view that had it is the one the keyboard is for. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || !keyboard) return
+        keyboard = false
+        window.insetsController?.show(WindowInsets.Type.ime())
+    }
+
+    private companion object {
+        const val STATE_KEYBOARD = "keyboard"
+    }
+}
+
 /** A binding to the session service, connected is called once it is up. */
 class ServiceBinding(
     private val activity: Activity,
