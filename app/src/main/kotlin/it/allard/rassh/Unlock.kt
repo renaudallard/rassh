@@ -221,7 +221,11 @@ fun Activity.setUpVault(vault: Vault, done: () -> Unit) {
     }
     fun create(invalidate: Boolean) {
         try {
-            vault.setUp(invalidate)
+            /*
+             * Not once another screen stored keys meanwhile, or is about to:
+             * with a new key, its vault could not be opened.
+             */
+            if (!vault.exists && !isPrompting) vault.setUp(invalidate)
         } catch (e: Exception) {
             if (!isVaultError(e)) throw e
             toast(getString(R.string.vault_error, e.reason))
