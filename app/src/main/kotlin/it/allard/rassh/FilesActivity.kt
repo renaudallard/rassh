@@ -253,6 +253,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
             failed(e)
             if (e !is SftpCancelledException) status.text = getString(R.string.files_failed, e.reason)
         }) { start ->
+            if (client() == null) return@run
             home = start
             /* Uploads still go there when it cannot be listed, a drop folder for one. */
             val first = cwd == null
@@ -386,6 +387,8 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
     }
 
     private fun show(folder: Folder) {
+        /* ssh went while the rows were made, see sessionsChanged(). */
+        if (client() == null) return
         listed = true
         cwd = folder.dir
         listing = folder.found
