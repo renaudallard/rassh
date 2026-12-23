@@ -388,8 +388,14 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
         val handle = handleOf(request(Writer(FXP_OPEN).string(path).u32(flags).u32(0)))
         var done = false
         try {
-            write(input, handle, progress, offset) { sizeOf(handle, path) == size }
+            val kept = write(input, handle, progress, offset) { sizeOf(handle, path) == size }
             done = true
+            /*
+             * SeaweedFS before 4.49 writes to a file of its own and puts it
+             * in place once closed, with zeros for what was there.
+             */
+            if (kept != null && !holds(path, kept.first, kept.second))
+                throw IOException("the server did not keep the start of the file, upload it again")
         } finally {
             if (!done && !existed) {
                 try {
@@ -397,6 +403,27 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
                 } catch (_: IOException) {
                 }
             }
+        }
+    }
+
+    /*
+     * Whether the file path has bytes at offset, of which the server may
+     * answer less. A file that may be written but not read passes.
+     */
+    private fun holds(path: String, offset: Long, bytes: ByteArray): Boolean {
+        val handle = try {
+            handleOf(request(Writer(FXP_OPEN).string(path).u32(FXF_READ).u32(0)))
+        } catch (_: SftpException) {
+            return true
+        }
+        try {
+            val r = reply(read(handle, offset, bytes.size).id)
+            if (r.type == FXP_STATUS) return statusOf(r).status != SftpException.EOF
+            expect(r, FXP_DATA)
+            val got = r.body.bytes()
+            return got.isNotEmpty() && got.contentEquals(bytes.copyOf(got.size))
+        } finally {
+            if (!isBroken) closeHandle(handle)
         }
     }
 
@@ -416,10 +443,12 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
 
     /*
      * Copy input to the file open as handle, from start on if what comes
-     * before is still intact there, and close it.
+     * before is still intact there, and close it. The offset and the bytes
+     * of the last piece left as it was, a CHUNK at most, but for the zeros
+     * it starts with: a server that lost it has zeros there. Null for none.
      */
     private fun write(input: InputStream, handle: ByteArray, progress: (Long) -> Boolean, start: Long,
-        intact: () -> Boolean) {
+        intact: () -> Boolean): Pair<Long, ByteArray>? {
         val pending = ArrayDeque<Int>()
         var failed = true
         var closing = false
@@ -432,10 +461,14 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
             val from = if (start == 0L || intact()) start else 0L
             if (from < start && !progress(0)) throw SftpCancelledException()
             val buf = ByteArray(CHUNK)
+            var kept: Pair<Long, ByteArray>? = null
             var offset = 0L
             while (offset < from) {
                 val n = input.read(buf, 0, minOf(CHUNK.toLong(), from - offset).toInt())
                 if (n < 0) throw IOException("file shorter than before")
+                var i = 0
+                while (i < n && buf[i] == 0.toByte()) i++
+                if (i < n) kept = Pair(offset + i, buf.copyOfRange(i, n))
                 offset += n
             }
             while (true) {
@@ -456,6 +489,7 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
             closing = true
             while (pending.isNotEmpty()) ok(reply(pending.removeFirst()))
             failed = false
+            return kept
         } finally {
             if (!isBroken) {
                 drain(pending)

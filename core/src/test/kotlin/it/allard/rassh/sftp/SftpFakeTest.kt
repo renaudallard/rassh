@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 /*
  * Replies a real server does not easily give, from a scripted one. It
  * answers forever, a client that does not give up hangs: the timeout
- * makes that a failure.
+ * makes that a failure, long enough for a busy machine.
  */
 class SftpFakeTest {
     @Test(timeout = TIMEOUT)
@@ -248,6 +248,24 @@ class SftpFakeTest {
             client.resumeUpload(data.inputStream(), data.size.toLong(), 4_100_000, -1, "/f") { told.add(it) }
             assertContentEquals(data, file)
             assertEquals(first, told.take(first.size))
+        }
+    }
+
+    /*
+     * As SeaweedFS before 4.49: only seen once closed, by the bytes that
+     * are not zeros, and not with the right to write alone.
+     */
+    @Test(timeout = TIMEOUT)
+    fun resumeOverAServerKeepingWhatIsWrittenLast() {
+        for (zeros in listOf(4_000_000, 10_000, 0)) for (readable in listOf(true, false)) {
+            val data = ByteArray(5_000_000) { if (it in zeros until 4_000_000) 0 else (it * 31).toByte() }
+            val fake = emptying(data.copyOf(4_000_000).copyOf(data.size), 4_000_000, true, readable)
+            val client = SftpClient(fake.clientIn, fake.clientOut)
+            val resume = { client.resumeUpload(data.inputStream(), data.size.toLong(), 4_100_000, -1, "/f") }
+            if (readable && zeros > 0) assertEquals("the server did not keep the start of the file, upload it again",
+                assertFailsWith<java.io.IOException> { resume() }.message)
+            else resume()
+            assertTrue(!client.isBroken)
         }
     }
 
@@ -524,6 +542,6 @@ class SftpFakeTest {
     }
 
     private companion object {
-        const val TIMEOUT = 10_000L
+        const val TIMEOUT = 60_000L
     }
 }

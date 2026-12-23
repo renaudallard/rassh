@@ -185,20 +185,23 @@ keys are encrypted and unlocked with it.
   holds no more than was sent, nor less than all but its last 2 MiB, nor
   just as much as the file being replaced, which some servers keep until
   the end. It writes again the last 2 MiB the server holds, as some of
-  the 64 requests of 32 KiB in flight may not have landed. Otherwise, or
-  on a server that empties any file it opens to write, the file starts
-  again. A file of its name on the server that the upload could not have
-  left, nor was to replace, and the files after it that exist there by
-  then, are replaced only once asked. A transfer stopped, also by
-  closing its session from the terminal screen, or refused by the server
-  is not offered: a download removes its partial file, an upload the
-  file it created if the connection still works, but not one a resumed
-  upload found there. Deleting or editing the host drops what was cut
-  short, as does a Replace import, saving it unchanged does not. A
-  transfer still running then and cut afterwards is offered again if the
-  host kept its name, or dropped when the app starts again. A dropped
-  download removes its partial file only if its size and time, when
-  known, did not change since it was cut
+  the 64 requests of 32 KiB in flight may not have landed, and once done
+  reads back up to 32 KiB of what comes before them, the last piece that
+  is not all zeros: if the server lost it, as SeaweedFS did before 4.49,
+  the upload fails and has to be done again. Otherwise, or on a server
+  that empties any file it opens to write, the file starts again. A file
+  of its name on the server that the upload could not have left, nor was
+  to replace, and the files after it that exist there by then, are
+  replaced only once asked. A transfer stopped, also by closing its
+  session from the terminal screen, or refused by the server is not
+  offered: a download removes its partial file, an upload the file it
+  created if the connection still works, but not one a resumed upload
+  found there. Deleting or editing the host drops what was cut short, as
+  does a Replace import, saving it unchanged does not. A transfer still
+  running then and cut afterwards is offered again if the host kept its
+  name, or dropped when the app starts again. A dropped download removes
+  its partial file only if its size and time, when known, did not change
+  since it was cut
 - **sftp and scp** - from the menu of a saved host, working from shared
   storage with All files access, from the app's private directory without
   it
