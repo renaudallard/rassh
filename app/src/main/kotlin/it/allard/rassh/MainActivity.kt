@@ -489,11 +489,12 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
         val session = try {
             /*
              * ssh and sftp take ssh's options and destination, scp takes
-             * paths. sftp strips the [ ] remote() may have added, ssh would not.
+             * paths. sftp strips the [ ] remote() may have added, ssh would
+             * not, and asks ssh for a subsystem, which a Match may look at.
              */
             val target = when (l.argv[0]) {
                 "ssh" -> l.argv.drop(1)
-                "sftp" -> l.argv.drop(1).dropLast(1) + l.argv.last().removeSurrounding("[", "]")
+                "sftp" -> l.argv.drop(1).dropLast(1) + listOf("-s", l.argv.last().removeSurrounding("[", "]"), "sftp")
                 else -> null
             }
             service.start(l.title, path, argv, l.cwd, pipes.map { it.fd }.toIntArray(), l.server, l.browse, target)
