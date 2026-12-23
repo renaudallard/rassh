@@ -77,6 +77,9 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
     /* Requests whose reply nobody waits for, dropped when it comes, see closeHandle(). */
     private val dropped = HashSet<Int>()
 
+    /* Whether the server says failure of a missing file, as wolfSSH and OpenList do, see existing(). */
+    private var failsForMissing = false
+
     /* What broke the connection, given again to whatever tries it after. */
     @Volatile
     private var broken: IOException? = null
@@ -119,21 +122,40 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
     @Throws(IOException::class)
     fun lstat(path: String): SftpAttrs = attrsOf(request(Writer(FXP_LSTAT).string(path)))
 
-    /** Whether each of paths exists, links not followed, asked about all at once. */
+    private fun isMissing(e: SftpException) =
+        e.status == SftpException.NO_SUCH_FILE || failsForMissing && e.status == SftpException.FAILURE
+
+    /** The size of the file path leads to, null when there is none or the server tells none. */
     @Synchronized
     @Throws(IOException::class)
-    fun exist(paths: List<String>): List<Boolean> {
-        val found = ArrayList<Boolean>(paths.size)
+    fun sizeOf(path: String): Long? =
+        try {
+            stat(path).size
+        } catch (e: SftpException) {
+            if (!isMissing(e)) throw e
+            null
+        }
+
+    /**
+     * Those of names the directory dir holds, links not followed, asked
+     * about all at once. A failure may stand for a missing one or for
+     * anything else, a disk error for one: dir is listed then to tell.
+     */
+    @Synchronized
+    @Throws(IOException::class)
+    fun existing(dir: String, names: List<String>): List<String> {
+        /* Null for a failure. */
+        val found = ArrayList<Boolean?>(names.size)
         val pending = ArrayDeque<Int>()
         try {
-            while (found.size < paths.size) {
-                while (found.size + pending.size < paths.size && pending.size < MAX_REQUESTS)
-                    pending.addLast(send(Writer(FXP_LSTAT).string(paths[found.size + pending.size])))
+            while (found.size < names.size) {
+                while (found.size + pending.size < names.size && pending.size < MAX_REQUESTS)
+                    pending.addLast(send(Writer(FXP_LSTAT).string(path(dir, names[found.size + pending.size]))))
                 val r = reply(pending.removeFirst())
                 if (r.type == FXP_STATUS) {
                     val e = statusOf(r)
-                    if (e.status != SftpException.NO_SUCH_FILE) throw e
-                    found.add(false)
+                    if (e.status != SftpException.NO_SUCH_FILE && e.status != SftpException.FAILURE) throw e
+                    found.add(if (e.status == SftpException.FAILURE) null else false)
                 } else {
                     attrsOf(r)
                     found.add(true)
@@ -142,7 +164,15 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
         } finally {
             if (!isBroken) drain(pending)
         }
-        return found
+        if (null in found) {
+            val listed = list(dir).mapTo(HashSet()) { it.name }
+            for (i in found.indices) {
+                if (found[i] != null) continue
+                found[i] = names[i] in listed
+                if (names[i] !in listed) failsForMissing = true
+            }
+        }
+        return names.filterIndexed { i, _ -> found[i] == true }
     }
 
     /** The entries of the directory path, without "." and "..", nor a name no file has. */
@@ -358,20 +388,22 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
     /* As upload(), resumed when known, the bytes of input the server may have, is not -1, see resumeUpload(). */
     private fun put(input: InputStream, path: String, progress: (Long) -> Boolean, known: Long, replaced: Long,
         replace: Boolean) {
-        val existed = try {
+        /* What the server said when it is not there, null when it is. */
+        val missing = try {
             lstat(path)
-            true
+            null
         } catch (e: SftpException) {
-            if (e.status != SftpException.NO_SUCH_FILE) throw e
-            false
+            if (!isMissing(e)) throw e
+            e.status
         }
+        val existed = missing == null
         if (existed && !replace) throw IOException(shownName(path.substringAfterLast('/')) + " exists already")
         var size: Long? = null
         if (existed) {
             val target = try {
                 stat(path)
             } catch (e: SftpException) {
-                if (e.status != SftpException.NO_SUCH_FILE) throw e
+                if (!isMissing(e)) throw e
                 null
             }
             if (target?.permissions != null && !target.isFile) throw IOException("not a regular file")
@@ -387,8 +419,10 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
         /* An open that fails made no file, one there now is another's. */
         val handle = handleOf(request(Writer(FXP_OPEN).string(path).u32(flags).u32(0)))
         var done = false
+        /* Whether the server took any of it. */
+        var taken = false
         try {
-            val kept = write(input, handle, progress, offset) { sizeOf(handle, path) == size }
+            val kept = write(input, handle, progress, offset, { taken = true }) { sizeOf(handle, path) == size }
             done = true
             /*
              * SeaweedFS before 4.49 writes to a file of its own and puts it
@@ -399,7 +433,12 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
         } finally {
             if (!done && !existed) {
                 try {
-                    request(Writer(FXP_REMOVE).string(path))
+                    /*
+                     * OpenList opens even what is there, hidden or made
+                     * meanwhile, and refuses the first write: that one stays.
+                     */
+                    if (taken || missing == SftpException.NO_SUCH_FILE || sizeOf(path) == 0L)
+                        request(Writer(FXP_REMOVE).string(path))
                 } catch (_: IOException) {
                 }
             }
@@ -446,10 +485,15 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
      * before is still intact there, and close it. The offset and the bytes
      * of the last piece left as it was, a CHUNK at most, but for the zeros
      * it starts with: a server that lost it has zeros there. Null for none.
+     * taken is called when the server took a write, even if others fail.
      */
     private fun write(input: InputStream, handle: ByteArray, progress: (Long) -> Boolean, start: Long,
-        intact: () -> Boolean): Pair<Long, ByteArray>? {
+        taken: () -> Unit, intact: () -> Boolean): Pair<Long, ByteArray>? {
         val pending = ArrayDeque<Int>()
+        val next = {
+            ok(reply(pending.removeFirst()))
+            taken()
+        }
         var failed = true
         var closing = false
         try {
@@ -476,7 +520,7 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
                 if (n <= 0) break
                 pending.addLast(send(Writer(FXP_WRITE).bytes(handle).u64(offset).data(buf, n)))
                 offset += n
-                if (pending.size >= MAX_REQUESTS) ok(reply(pending.removeFirst()))
+                if (pending.size >= MAX_REQUESTS) next()
                 if (!progress(offset)) throw SftpCancelledException()
             }
             /*
@@ -487,11 +531,21 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
              */
             pending.addLast(send(Writer(FXP_CLOSE).bytes(handle)))
             closing = true
-            while (pending.isNotEmpty()) ok(reply(pending.removeFirst()))
+            while (pending.isNotEmpty()) next()
             failed = false
             return kept
         } finally {
             if (!isBroken) {
+                /* The last one tells of the close, once closing. */
+                val rest = if (closing) 1 else 0
+                while (pending.size > rest) {
+                    val r = reply(pending.removeFirst())
+                    try {
+                        ok(r)
+                        taken()
+                    } catch (_: IOException) {
+                    }
+                }
                 drain(pending)
                 if (failed && !closing) closeHandle(handle)
             }
@@ -849,6 +903,9 @@ private fun sequence(b: ByteArray, i: Int): Int {
     }
     return n
 }
+
+/** The path of name in the directory dir. */
+fun path(dir: String, name: String): String = if (dir == "/") "/$name" else "$dir/$name"
 
 /**
  * name, or a path, as shown: lone surrogates make Android's accessibility

@@ -24,6 +24,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import it.allard.rassh.sftp.path
 import it.allard.rassh.sftp.SftpAttrs
 import it.allard.rassh.sftp.SftpCancelledException
 import it.allard.rassh.sftp.SftpClient
@@ -559,8 +560,6 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
         return parts.joinToString("  ")
     }
 
-    private fun path(dir: String, name: String): String = if (dir == "/") "/$name" else "$dir/$name"
-
     /*
      * A directory is entered, a link followed when it leads to one, else
      * the actions are offered. A link is looked up first, its target may
@@ -971,7 +970,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
         run({
             val names = uris.map { remoteName(it) }
             /* They would replace each other without a word. */
-            if (names.toSet().size != names.size) null else Pair(names, c.exist(names.map { path(dir, it) }).let { there -> names.filterIndexed { i, _ -> there[i] } })
+            if (names.toSet().size != names.size) null else Pair(names, c.existing(dir, names))
         }) { found ->
             val (names, existing) = found ?: return@run toast(getString(R.string.upload_same_name))
             val shown = { list: List<String> -> list.joinToString("\n") { shownName(it) } }
@@ -995,15 +994,18 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
     private fun resumeUpload(r: Resumable.Upload) {
         val c = client() ?: return
         run({
-            val cut = r.names.getOrNull(r.index)?.let { path(r.dir, it) }
+            val cut = r.names.getOrNull(r.index)
             /* Without the length, cut before the first write or not from a regular file, only what was sent. */
             val known = if (r.length < 0) r.sent else minOf(r.length, r.sent)
-            val other = cut != null && exists(c, cut) &&
-                sizeOf(c, cut)?.let { it == r.replaced || SftpClient.mayHold(it, known) } != true
-            other || c.exist(r.names.drop(r.index + 1).map { path(r.dir, it) }).any { it }
-        }) { clash ->
-            /* Only the file cut short is replaced, unless agreed to. */
-            val replace = if (clash) r.names.toSet() else setOfNotNull(r.names.getOrNull(r.index))
+            /* The file cut short and those after it. */
+            val there = c.existing(r.dir, r.names.drop(r.index))
+            Pair(there, there.any { name ->
+                name != cut ||
+                    c.sizeOf(path(r.dir, name))?.let { it == r.replaced || SftpClient.mayHold(it, known) } != true
+            })
+        }) { (there, clash) ->
+            /* Only the file cut short is replaced, and only if seen there, unless agreed to. */
+            val replace = if (clash) r.names.toSet() else there.toSet()
             replacing(clash) { uploadAll(r.uris, r.names, r.dir, replace, r) }
         }
     }
@@ -1018,27 +1020,10 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
             .show()
     }
 
-    /* The size of the file path leads to, null when there is none or the server tells none. */
-    private fun sizeOf(c: SftpClient, path: String): Long? =
-        try {
-            c.stat(path).size
-        } catch (e: SftpException) {
-            if (e.status != SftpException.NO_SUCH_FILE) throw e
-            null
-        }
-
-    private fun exists(c: SftpClient, path: String): Boolean =
-        try {
-            c.lstat(path)
-            true
-        } catch (e: SftpException) {
-            if (e.status != SftpException.NO_SUCH_FILE) throw e
-            false
-        }
-
     /*
      * Upload uris as names into dir, replacing only those in replace, or go
-     * on with resumed, an upload cut short there.
+     * on with resumed, an upload cut short there. Its file is sent as a new
+     * one when it is not among them.
      */
     private fun uploadAll(uris: List<Uri>, names: List<String>, dir: String, replace: Set<String>,
         resumed: Resumable.Upload? = null) {
@@ -1069,15 +1054,15 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                     /* Not those of the file before, should the connection end with the request. */
                     hashing = null
                     replaced = -1
-                    if (names[index] in replace) replaced = sizeOf(c, path) ?: -1
+                    if (names[index] in replace) replaced = c.sizeOf(path) ?: -1
                     val afd = openDocument(uris[index], "r")
                     /* The stream closes afd, whatever fails. */
                     Hashing(afd.createInputStream()).also { hashing = it }.use { input ->
                         val file = wholeFile(afd)
                         sized(file?.first ?: -1)
                         /* The same file as when cut short, its size and time first, then what it starts with. */
-                        val same = resumed != null && index == resumed.index && file != null &&
-                            file.first == resumed.length && file.second == resumed.modified &&
+                        val same = resumed != null && index == resumed.index && names[index] in replace &&
+                            file != null && file.first == resumed.length && file.second == resumed.modified &&
                             samePrefix(uris[index], resumed, progress)
                         verified = same
                         /*
@@ -1163,7 +1148,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                  * refuses. A server ignoring case finds the entry itself
                  * under a name changed in case only.
                  */
-                if (!to.equals(e.name, true) && exists(c, path(dir, to)))
+                if (!to.equals(e.name, true) && c.existing(dir, listOf(to)).isNotEmpty())
                     throw IOException(getString(R.string.exists_already, to))
                 c.rename(path(dir, e.name), path(dir, to))
             }
@@ -1269,7 +1254,8 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
             dialog.dismiss()
             change(dir) { c ->
                 /* Said rather than the failure sftp-server tells for it. */
-                if (exists(c, path(dir, name))) throw IOException(getString(R.string.exists_already, name))
+                if (c.existing(dir, listOf(name)).isNotEmpty())
+                    throw IOException(getString(R.string.exists_already, name))
                 c.mkdir(path(dir, name))
             }
         }

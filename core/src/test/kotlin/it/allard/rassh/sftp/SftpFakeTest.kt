@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /*
@@ -170,6 +171,124 @@ class SftpFakeTest {
         val e = assertFailsWith<SftpException> { client.list("/d") }
         assertEquals("error 3", e.message)
         assertTrue(!client.isBroken)
+    }
+
+    /* A missing file told as a failure, as wolfSSH's and OpenList's servers do: known once its folder does not list it. */
+    @Test(timeout = TIMEOUT)
+    fun missingToldAsFailure() {
+        val opened = mutableListOf<Int>()
+        /* The folder holds a, told by every other request to read it. */
+        var told = false
+        val fake = FakeServer { type, id, packet ->
+            val entry = type == 12 && !told
+            told = entry
+            when {
+                type == 1 -> FakeServer.packet(2) { writeInt(3) }
+                type == 3 || type == 11 -> FakeServer.packet(102) {
+                    if (type == 3) opened.add(java.nio.ByteBuffer.wrap(packet, packet.size - 8, 4).getInt())
+                    writeInt(id)
+                    with(FakeServer) { string("h") }
+                }
+                entry -> FakeServer.packet(104) {
+                    writeInt(id)
+                    writeInt(1)
+                    with(FakeServer) {
+                        string("a")
+                        string("")
+                    }
+                    writeInt(0)
+                }
+                else -> FakeServer.packet(101) {
+                    writeInt(id)
+                    writeInt(if (type == 7 || type == 17) SftpException.FAILURE else if (type == 12) SftpException.EOF else 0)
+                    with(FakeServer) {
+                        string("")
+                        string("")
+                    }
+                }
+            }
+        }
+        val client = SftpClient(fake.clientIn, fake.clientOut)
+        val upload = { client.upload(ByteArray(10).inputStream(), "/d/b", false) }
+        assertEquals(SftpException.FAILURE, assertFailsWith<SftpException> { upload() }.status)
+        /* It fails for a file that is there, so may any other be. */
+        assertEquals(listOf("a"), client.existing("/d", listOf("a")))
+        assertFailsWith<SftpException> { upload() }
+        assertFailsWith<SftpException> { client.sizeOf("/d/b") }
+        assertEquals(listOf("a"), client.existing("/d", listOf("a", "b")))
+        assertEquals(emptyList(), opened)
+        assertEquals(null, client.sizeOf("/d/b"))
+        upload()
+        /* Write, create, truncate, and only if it is not there. */
+        assertEquals(listOf(0x3a), opened)
+    }
+
+    /*
+     * OpenList refuses the first write, not the open, when there is a file:
+     * it stays, but for an empty one, which wolfSSH's open may have made.
+     */
+    @Test(timeout = TIMEOUT)
+    fun refusedAtTheFirstWrite() {
+        var missing = SftpException.FAILURE
+        /* Null for a reply that is no status. */
+        var written: Int? = SftpException.FAILURE
+        var size = 27L
+        val asked = mutableListOf<Int>()
+        val fake = FakeServer { type, id, _ ->
+            asked.add(type)
+            when {
+                type == 1 -> FakeServer.packet(2) { writeInt(3) }
+                type == 3 || type == 11 -> FakeServer.packet(102) {
+                    writeInt(id)
+                    with(FakeServer) { string("h") }
+                }
+                type == 17 -> FakeServer.packet(105) {
+                    writeInt(id)
+                    writeInt(1)
+                    writeLong(size)
+                }
+                type == 6 && written == null -> FakeServer.packet(103) { writeInt(id) }
+                else -> FakeServer.packet(101) {
+                    writeInt(id)
+                    writeInt(when (type) {
+                        6 -> written ?: 0
+                        7 -> missing
+                        12 -> SftpException.EOF
+                        else -> 0
+                    })
+                    with(FakeServer) {
+                        string("")
+                        string("")
+                    }
+                }
+            }
+        }
+        val client = SftpClient(fake.clientIn, fake.clientOut)
+        assertEquals(emptyList(), client.existing("/d", listOf("b")))
+        val removes = { stopped: Boolean ->
+            asked.clear()
+            val e = assertFailsWith<java.io.IOException> {
+                client.upload(ByteArray(10).inputStream(), "/d/b", false) { !stopped || it == 0L }
+            }
+            assertEquals(stopped, e is SftpCancelledException)
+            /* It is closed in any case. */
+            assertTrue(4 in asked)
+            13 in asked
+        }
+        assertFalse(removes(false))
+        assertFalse(removes(true))
+        written = null
+        assertFalse(removes(true))
+        written = SftpException.FAILURE
+        /* This one told that there was none, the failure before was another. */
+        missing = SftpException.NO_SUCH_FILE
+        assertTrue(removes(false))
+        missing = SftpException.FAILURE
+        size = 0
+        assertTrue(removes(false))
+        size = 10
+        written = 0
+        assertTrue(removes(true))
     }
 
     /* Not read any further, a listing without end does not matter. */

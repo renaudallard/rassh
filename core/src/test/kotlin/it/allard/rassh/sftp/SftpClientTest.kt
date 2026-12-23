@@ -152,15 +152,17 @@ class SftpClientTest {
     }
 
     @Test
-    fun exist() {
+    fun existing() {
         /* More than the requests kept in flight. */
-        val paths = (0 until 150).map { "$dir/f$it" }
-        paths.filterIndexed { i, _ -> i % 3 == 0 }.forEach { File(it).writeText("") }
-        assertEquals(paths.indices.map { it % 3 == 0 }, sftp.exist(paths))
-        assertEquals(emptyList(), sftp.exist(emptyList()))
+        val names = (0 until 150).map { "f$it" }
+        val made = names.filterIndexed { i, _ -> i % 3 == 0 }
+        made.forEach { File(dir, it).writeText("") }
+        assertEquals(made, sftp.existing(dir.path, names))
+        assertEquals(emptyList(), sftp.existing(dir.path, emptyList()))
         /* Refused here, the connection is still in step after it. */
-        assertFailsWith<IOException> { sftp.exist(listOf("$dir/f0", "$dir/a\u0000b")) }
-        assertEquals(listOf(true), sftp.exist(listOf("$dir/f0")))
+        assertFailsWith<IOException> { sftp.existing(dir.path, listOf("f0", "a\u0000b")) }
+        assertEquals(listOf("f0"), sftp.existing(dir.path, listOf("f0")))
+        assertEquals(listOf("tmp"), sftp.existing("/", listOf("tmp", "none")))
     }
 
     @Test
