@@ -603,7 +603,8 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
             finish()
             return
         }
-        load(dir.substringBeforeLast('/').ifEmpty { "/" }, true)
+        /* Some servers end a folder with a slash, OpenSSH's on Windows a drive. */
+        load(dir.trimEnd('/').substringBeforeLast('/').ifEmpty { "/" }, true)
     }
 
     private fun download(e: SftpEntry, dir: String) {
