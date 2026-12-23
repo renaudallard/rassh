@@ -805,6 +805,18 @@ class TerminalView(context: Context, attrs: AttributeSet?) : View(context, attrs
         }
     }
 
+    /*
+     * Ctrl-Space, which sets the mark in Emacs and is a prefix for tmux:
+     * from Android 15 on a soft keyboard on the screen takes it to switch
+     * languages. Taken before it gets there, but not its release, or that
+     * one may see Ctrl-Shift alone, its shortcut to the next keyboard.
+     */
+    override fun onKeyPreIme(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_SPACE && event.isCtrlPressed && event.action == KeyEvent.ACTION_DOWN)
+            return onKeyDown(keyCode, event)
+        return super.onKeyPreIme(keyCode, event)
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (session == null) return super.onKeyDown(keyCode, event)
         /*
