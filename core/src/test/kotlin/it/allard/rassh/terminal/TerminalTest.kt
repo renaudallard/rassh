@@ -580,6 +580,35 @@ class TerminalTest {
     }
 
     @Test
+    fun copyJoinsAWrappedLineOnceWider() {
+        val t = term(columns = 4, rows = 4)
+        t.put("foo bar\r\nabc\u4e2d")
+        t.resize(9, 4)
+        assertEquals("foo bar\nabc\u4e2d", t.text(0, 0, 3, 8))
+        /* A row cut, by its space here, no longer goes on in the next. */
+        t.resize(3, 4)
+        t.resize(9, 4)
+        assertEquals("foo\nbar\nabc\u4e2d", t.text(0, 0, 3, 8))
+    }
+
+    @Test
+    fun copyDoesNotJoinARowFilledAnewOnceWider() {
+        val t = term(columns = 4, rows = 4)
+        t.put("abcdefgh")
+        t.resize(8, 4)
+        /* As tmux writes rows it fills, without erasing them first. */
+        t.put("\u001b[H11111111\u001b[2;1H22222222")
+        assertEquals("11111111\n22222222", t.text(0, 0, 1, 7))
+        /* Wrapped again there, it goes on again. */
+        t.put("\u001b[H\u4e2d\u4e2d\u4e2d\u4e2d2")
+        assertEquals("\u4e2d\u4e2d\u4e2d\u4e2d22222222", t.text(0, 0, 1, 7))
+        t.resize(12, 4)
+        assertEquals("\u4e2d\u4e2d\u4e2d\u4e2d22222222", t.text(0, 0, 1, 7))
+        t.put("\u001b[1;9H3")
+        assertEquals("\u4e2d\u4e2d\u4e2d\u4e2d3\n22222222", t.text(0, 0, 1, 7))
+    }
+
+    @Test
     fun copyFromTheRightHalfOfAWideCharacter() {
         val t = term(columns = 10, rows = 2)
         t.put("\u4e2dz")

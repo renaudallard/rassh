@@ -9,8 +9,18 @@ class TerminalRow private constructor(text: IntArray, style: LongArray) {
     var style = style
         private set
 
-    /** The line continues on the next row because of autowrap. */
+    /**
+     * The line continues on the next row because of autowrap, unless
+     * something was written since past the column it wrapped at, in a
+     * terminal now wider.
+     */
     var wrapped = false
+        get() = field && used() <= wrapWidth
+        set(value) {
+            field = value
+            wrapWidth = text.size
+        }
+    private var wrapWidth = 0
 
     val columns: Int
         get() = text.size
@@ -22,6 +32,8 @@ class TerminalRow private constructor(text: IntArray, style: LongArray) {
 
     fun resize(columns: Int, style: Long) {
         if (columns == text.size) return
+        /* A line cut no longer goes on in the next row, in a wider one it still does. */
+        if (columns < used()) wrapped = false
         if (columns < text.size && text[columns] == WIDE_TAIL)
             text[columns - 1] = 0
         val old = text.size
@@ -29,7 +41,6 @@ class TerminalRow private constructor(text: IntArray, style: LongArray) {
         this.style = this.style.copyOf(columns)
         if (columns > old)
             this.style.fill(style, old, columns)
-        wrapped = false
     }
 
     /* The cells up to the last one not blank in the default style. */
