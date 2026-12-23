@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
+import it.allard.rassh.sftp.shownName
 import java.io.File
 import java.io.IOException
 import kotlin.concurrent.thread
@@ -56,14 +57,14 @@ private fun owner(pid: Int): Int = try {
     -1
 }
 
-/* Its command line, or its name when it has none to show. */
+/* Its command line, or its name when it has none to show, cut between two characters, fit for the screen. */
 private fun command(pid: Int, s: Stat): String {
     val line = try {
         File("/proc/$pid/cmdline").readBytes().toString(Charsets.UTF_8).trimEnd('\u0000').replace('\u0000', ' ')
     } catch (_: IOException) {
         ""
     }.ifBlank { s.name }
-    return if (line.length > COMMAND_MAX) line.take(COMMAND_MAX) + "..." else line
+    return shownName(line.take(COMMAND_MAX).trimEnd { it.isHighSurrogate() }) + if (line.length > COMMAND_MAX) "..." else ""
 }
 
 /*
