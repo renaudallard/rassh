@@ -1399,7 +1399,8 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
             MENU_UPLOAD -> if (client() != null) upload()
             MENU_NEW_FOLDER -> newFolder()
             MENU_GO_TO -> goTo()
-            MENU_REFRESH -> cwd?.let { load(it) }
+            /* Not to go back from a folder being opened. */
+            MENU_REFRESH -> cwd?.let { change(it) {} }
             MENU_SORT -> chooseSort()
             MENU_HIDDEN -> {
                 item.isChecked = !item.isChecked
