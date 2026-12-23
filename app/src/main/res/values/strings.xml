@@ -210,6 +210,7 @@
     <string name="vault_name_taken">Left in clear, the key storage holds another key of the same name: %1$s</string>
     <string name="vault_full">The vault holds at most %1$d keys, delete one first</string>
     <string name="vault_error">Key storage error: %1$s</string>
+    <string name="vault_locked">Key storage locked: lock the phone, then unlock it with its PIN</string>
 
     <!-- Terminal -->
     <string name="paste">Paste</string>

@@ -1,5 +1,6 @@
 package it.allard.rassh
 
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
@@ -66,7 +67,13 @@ class Vault(private val paths: Paths) {
             .setUserAuthenticationRequired(true)
             .setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
             .setInvalidatedByBiometricEnrollment(invalidate)
-            .setUnlockedDeviceRequired(true)
+            /*
+             * Not before Android 15: a phone unlocked by a sensor Android does
+             * not rate strong, its face for one, or by a watch, still counts as
+             * locked for the key there, which then refuses even to ask for the
+             * fingerprint.
+             */
+            .setUnlockedDeviceRequired(Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM)
             .setIsStrongBoxBacked(strongBox)
             .build()
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)

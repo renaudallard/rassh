@@ -309,8 +309,11 @@ Private keys are sealed in `~/.ssh/keys.vault`, each with AES-256-GCM
 under a random vault key. The vault key is itself sealed by an AES key of
 the Android Keystore, kept in StrongBox when the phone has one that takes
 it, otherwise in the TEE, that only works after a strong biometric check
-and while the phone is unlocked.
-There is no PIN fallback.
+and, when made on Android 15 or later, while the phone is unlocked. One
+made by rassh 0.1.31 or older has that condition on Android 13 and 14
+too, where a phone unlocked by a watch, or by a face sensor Android does
+not rate strong, still counts as locked: the app then asks to lock it and
+to unlock it with its PIN. There is no PIN fallback.
 
 - Until a fingerprint is enrolled and Android lets apps use it, keys
   stay in clear in `~/.ssh`. The app says so at each start, or only until

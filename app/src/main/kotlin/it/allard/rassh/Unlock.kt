@@ -8,6 +8,7 @@ import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.security.keystore.KeyPermanentlyInvalidatedException
+import android.security.keystore.UserNotAuthenticatedException
 import it.allard.rassh.config.SshConfig
 import java.io.File
 import java.io.FileInputStream
@@ -43,8 +44,9 @@ private fun isVaultError(e: Exception): Boolean =
  * afterwards. failed is called when the user cancels or it fails,
  * dismissed when the prompt is closed otherwise, with Back or by the
  * system when the app is left or the screen turns off, invalidated once
- * the dialog saying the vault can no longer be read is closed. ready is
- * a cipher from vault.cipher() just made, else one is made here.
+ * the dialog saying the vault can no longer be read is closed, locked
+ * when the user is told to unlock the phone with its PIN. ready is a
+ * cipher from vault.cipher() just made, else one is made here.
  */
 fun Activity.withVaultKey(
     vault: Vault,
@@ -52,6 +54,7 @@ fun Activity.withVaultKey(
     failed: () -> Unit = {},
     dismissed: () -> Unit = failed,
     invalidated: () -> Unit = failed,
+    locked: () -> Unit = failed,
     ready: Cipher? = null,
     use: (ByteArray) -> Unit,
 ) {
@@ -60,6 +63,11 @@ fun Activity.withVaultKey(
     } catch (_: KeyPermanentlyInvalidatedException) {
         /* Once read: a connection would otherwise open over the dialog without keys. */
         vaultInvalidated(vault, invalidated)
+        return
+    } catch (_: UserNotAuthenticatedException) {
+        /* The phone still counts as locked for the key, see Vault.generate(). */
+        toast(getString(R.string.vault_locked))
+        locked()
         return
     } catch (e: Exception) {
         if (!isVaultError(e)) throw e
@@ -252,7 +260,8 @@ fun Activity.setUpVault(vault: Vault, later: () -> Unit, done: () -> Unit) {
  * must be set up, those Keys.movable() takes, but for one named as a
  * different key of the vault. done is called when it finished, with
  * false if the fingerprint was refused or keys could not be moved,
- * dismissed instead when the prompt was closed, see withVaultKey().
+ * dismissed instead when the prompt was closed or the key storage is
+ * locked, see withVaultKey().
  */
 fun Activity.protectKeys(paths: Paths, vault: Vault, dismissed: () -> Unit, done: (Boolean) -> Unit) {
     val stored = try {
@@ -265,7 +274,7 @@ fun Activity.protectKeys(paths: Paths, vault: Vault, dismissed: () -> Unit, done
     /* No fingerprint is asked for keys a full vault would refuse anyway. */
     val pending = taken + fresh.take(maxOf(Keys.MAX_COUNT - stored.size, 0))
     if (pending.isEmpty()) return done(true)
-    withVaultKey(vault, getString(R.string.protect_reason), { done(false) }, dismissed) { key ->
+    withVaultKey(vault, getString(R.string.protect_reason), { done(false) }, dismissed, locked = dismissed) { key ->
         /*
          * Named as a stored key, a different one, as copied by scp, must not
          * replace it, the same key is left by a move cut short. The others
