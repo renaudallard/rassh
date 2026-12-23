@@ -388,7 +388,7 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
         val handle = handleOf(request(Writer(FXP_OPEN).string(path).u32(flags).u32(0)))
         var done = false
         try {
-            write(input, handle, progress, offset)
+            write(input, handle, progress, offset) { sizeOf(handle, path) == size }
             done = true
         } finally {
             if (!done && !existed) {
@@ -400,16 +400,41 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
         }
     }
 
-    /* Copy input to the file open as handle from start on, the bytes before it kept, and close it. */
-    private fun write(input: InputStream, handle: ByteArray, progress: (Long) -> Boolean, start: Long) {
+    /*
+     * The size of the file path open as handle, by its path when the server
+     * refuses to tell it by the handle, null when it is not told.
+     */
+    private fun sizeOf(handle: ByteArray, path: String): Long? = try {
+        attrsOf(request(Writer(FXP_FSTAT).bytes(handle))).size
+    } catch (_: SftpException) {
+        try {
+            stat(path).size
+        } catch (_: SftpException) {
+            null
+        }
+    }
+
+    /*
+     * Copy input to the file open as handle, from start on if what comes
+     * before is still intact there, and close it.
+     */
+    private fun write(input: InputStream, handle: ByteArray, progress: (Long) -> Boolean, start: Long,
+        intact: () -> Boolean) {
         val pending = ArrayDeque<Int>()
         var failed = true
         var closing = false
         try {
+            /*
+             * Some servers, the one of the Pterodactyl game panel, empty any
+             * file they open to write: all of it is sent then, which progress
+             * is told.
+             */
+            val from = if (start == 0L || intact()) start else 0L
+            if (from < start && !progress(0)) throw SftpCancelledException()
             val buf = ByteArray(CHUNK)
             var offset = 0L
-            while (offset < start) {
-                val n = input.read(buf, 0, minOf(CHUNK.toLong(), start - offset).toInt())
+            while (offset < from) {
+                val n = input.read(buf, 0, minOf(CHUNK.toLong(), from - offset).toInt())
                 if (n < 0) throw IOException("file shorter than before")
                 offset += n
             }
@@ -707,6 +732,7 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
         private const val FXP_READ = 5
         private const val FXP_WRITE = 6
         private const val FXP_LSTAT = 7
+        private const val FXP_FSTAT = 8
         private const val FXP_OPENDIR = 11
         private const val FXP_READDIR = 12
         private const val FXP_REMOVE = 13

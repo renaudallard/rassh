@@ -161,6 +161,96 @@ class SftpFakeTest {
         assertTrue(!client.isBroken)
     }
 
+    /*
+     * A server with one file, whose first held bytes are there, that opening
+     * it to write empties: at once or, written apart, when it is closed, or
+     * that it keeps. Without fstat it only tells the size by the path.
+     */
+    private fun emptying(file: ByteArray, held: Int, apart: Boolean, readable: Boolean = true,
+        asked: MutableList<Int> = mutableListOf(), keeps: Boolean = false, fstat: Boolean = true): FakeServer {
+        var size = held.toLong()
+        var written = file
+        fun status(id: Int, code: Int) = FakeServer.packet(101) {
+            writeInt(id)
+            writeInt(code)
+            with(FakeServer) {
+                string("")
+                string("")
+            }
+        }
+        return FakeServer { type, id, packet ->
+            val fields = java.nio.ByteBuffer.wrap(packet)
+            asked.add(type)
+            when (type) {
+                1 -> FakeServer.packet(2) { writeInt(3) }
+                3 -> {
+                    val read = fields.getInt(packet.size - 8) == 1
+                    if (!read && apart) written = ByteArray(file.size)
+                    if (!read && !apart && !keeps) size = 0
+                    if (read && !readable) status(id, SftpException.PERMISSION_DENIED)
+                    else FakeServer.packet(102) { writeInt(id); with(FakeServer) { string("h") } }
+                }
+                4 -> {
+                    written.copyInto(file)
+                    status(id, 0)
+                }
+                5 -> FakeServer.packet(103) {
+                    writeInt(id)
+                    writeInt(fields.getInt(18))
+                    write(file, fields.getLong(10).toInt(), fields.getInt(18))
+                }
+                6 -> {
+                    packet.copyInto(written, fields.getLong(10).toInt(), 22)
+                    status(id, 0)
+                }
+                else -> if (type == 8 && !fstat) status(id, 8)
+                    else FakeServer.packet(105) { writeInt(id); writeInt(1); writeLong(size) }
+            }
+        }
+    }
+
+    /* As the Pterodactyl game panel's: all of it is sent then, which is told. */
+    @Test(timeout = TIMEOUT)
+    fun resumeOverAServerEmptyingTheFile() {
+        val data = ByteArray(5_000_000) { (it * 31).toByte() }
+        val file = data.copyOf(4_000_000).copyOf(data.size)
+        val fake = emptying(file, 4_000_000, false)
+        val client = SftpClient(fake.clientIn, fake.clientOut)
+        val told = mutableListOf<Long>()
+        client.resumeUpload(data.inputStream(), data.size.toLong(), 4_100_000, -1, "/f") { told.add(it) }
+        assertContentEquals(data, file)
+        assertEquals(listOf(4_000_000 - SftpClient.IN_FLIGHT, 0, 32768), told.take(3))
+        /*
+         * Stopped when told so, it does not leave the file open: LSTAT,
+         * STAT, OPEN, FSTAT, CLOSE. That one is not waited for, the STAT
+         * after it is.
+         */
+        val asked = mutableListOf<Int>()
+        val again = emptying(file, 4_000_000, false, asked = asked)
+        val stopped = SftpClient(again.clientIn, again.clientOut)
+        assertFailsWith<SftpCancelledException> {
+            stopped.resumeUpload(data.inputStream(), data.size.toLong(), 4_100_000, -1, "/f") { it > 0 }
+        }
+        stopped.stat("/f")
+        assertEquals(listOf(1, 7, 17, 3, 8, 4, 17), asked)
+    }
+
+    /* What such a server kept is not sent again, what it emptied is. */
+    @Test(timeout = TIMEOUT)
+    fun resumeOverAServerWithoutFstat() {
+        val data = ByteArray(5_000_000) { (it * 31).toByte() }
+        val start = 4_000_000 - SftpClient.IN_FLIGHT
+        for ((keeps, first) in listOf(true to listOf(start, start + 32768), false to listOf(start, 0, 32768))) {
+            val file = data.copyOf(4_000_000).copyOf(data.size)
+            val fake = emptying(file, 4_000_000, false, keeps = keeps, fstat = false)
+            val client = SftpClient(fake.clientIn, fake.clientOut)
+            val told = mutableListOf<Long>()
+            client.resumeUpload(data.inputStream(), data.size.toLong(), 4_100_000, -1, "/f") { told.add(it) }
+            assertContentEquals(data, file)
+            assertEquals(first, told.take(first.size))
+        }
+    }
+
     @Test(timeout = TIMEOUT)
     fun listSkipsNamesNoFileHas() {
         val names = listOf(".", "..", "", "/", "../up", "a/b", "/etc/passwd", "f", "...", "a b", "-r")

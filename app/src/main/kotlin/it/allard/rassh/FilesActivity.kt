@@ -1068,10 +1068,14 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                             file.first == resumed.length && file.second == resumed.modified &&
                             samePrefix(uris[index], resumed, progress)
                         verified = same
-                        /* Called first before the server opens the file, then after each write. */
+                        /*
+                         * Called first before the server opens the file, with 0
+                         * after it if all of it is sent after all, then after
+                         * each write.
+                         */
                         var calls = 0
                         val counted = { bytes: Long ->
-                            if (++calls == 1) start = bytes
+                            if (++calls == 1 || bytes == 0L) start = bytes
                             if (calls == 2 && file != null) {
                                 length = file.first
                                 modified = file.second
