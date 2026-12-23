@@ -152,6 +152,26 @@ class SftpFakeTest {
         }
     }
 
+    /* A status with its code alone, as Cisco's servers send it. */
+    @Test(timeout = TIMEOUT)
+    fun statusWithoutMessage() {
+        var code = SftpException.EOF
+        val fake = FakeServer { type, id, _ ->
+            when (type) {
+                1 -> FakeServer.packet(2) { writeInt(3) }
+                11 -> FakeServer.packet(102) { writeInt(id); with(FakeServer) { string("h") } }
+                else -> FakeServer.packet(101) { writeInt(id); writeInt(if (type == 12) code else 0) }
+            }
+        }
+        val client = SftpClient(fake.clientIn, fake.clientOut)
+        assertEquals(0, client.list("/d").size)
+        client.mkdir("/d/new")
+        code = SftpException.PERMISSION_DENIED
+        val e = assertFailsWith<SftpException> { client.list("/d") }
+        assertEquals("error 3", e.message)
+        assertTrue(!client.isBroken)
+    }
+
     /* Not read any further, a listing without end does not matter. */
     @Test(timeout = TIMEOUT)
     fun isEmptyReadsTheFirstEntry() {

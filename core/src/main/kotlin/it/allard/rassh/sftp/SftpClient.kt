@@ -594,7 +594,8 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
          * Only shown, never sent back, see shownName(). Cut short: a whole
          * packet of it, for each file refused, would fill the memory.
          */
-        var message = shownName(decodeName(r.body.bytes()))
+        /* Cisco's servers leave the message out. */
+        var message = if (r.body.atEnd) "" else shownName(decodeName(r.body.bytes()))
         if (message.length > MAX_MESSAGE)
             message = message.take(if (message[MAX_MESSAGE - 1].isHighSurrogate()) MAX_MESSAGE - 1 else MAX_MESSAGE)
         return SftpException(code, message.ifEmpty { "error $code" })
@@ -660,6 +661,9 @@ class SftpClient(input: InputStream, output: OutputStream) : Closeable {
 
     /* The fields of a received packet, bounds checked. */
     private class Reader(private val b: ByteArray, private var pos: Int) {
+        val atEnd: Boolean
+            get() = pos == b.size
+
         fun u32(): Int {
             need(4)
             val v = (b[pos].toInt() and 0xff shl 24) or (b[pos + 1].toInt() and 0xff shl 16) or
