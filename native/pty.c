@@ -140,8 +140,14 @@ child(const char *path, char **argv, char **envp, const char *cwd,
 
 	memset(&sa, 0, sizeof(sa));
 	sa.sa_handler = SIG_DFL;
-	for (sig = 1; sig < NSIG; sig++)
-		(void)sigaction(sig, &sa, NULL);
+	/*
+	 * Not SIGSEGV: Android 15 and later log a stack trace for it, which
+	 * takes long and is not safe here. Caught, it is reset by execve().
+	 */
+	for (sig = 1; sig < NSIG; sig++) {
+		if (sig != SIGSEGV)
+			(void)sigaction(sig, &sa, NULL);
+	}
 	(void)sigemptyset(&set);
 	(void)sigprocmask(SIG_SETMASK, &set, NULL);
 	/* Not the raised priority of the app thread that forked. */
