@@ -230,8 +230,10 @@ keys are encrypted and unlocked with it.
   its own, hashed for instance, or with another name of the same server,
   which nothing finds. Another name resolving to a loopback address is
   taken as checked. Nothing is offered for a jump host's key, nor for
-  one in a file not directly in `~/.ssh`. With a `LogLevel` below `INFO`
-  nothing is offered, as the server could then print ssh's lines itself
+  one in a file not directly in `~/.ssh`, nor behind a jump host with a
+  `LogLevel` of `DEBUG` or more, whose lines then come last. With a
+  `LogLevel` below `INFO` nothing is offered, as the server could then
+  print ssh's lines itself
 - **Sessions** - several at once, kept alive by a foreground service and
   reached from its notification or from Sessions in the main menu.
   Opening a second one to the same saved host, with `ssh`, `sftp` or

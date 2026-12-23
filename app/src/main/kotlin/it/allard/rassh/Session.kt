@@ -324,11 +324,15 @@ class Session(
          * check_host_key() in sshconnect.c and verify_host_key_callback()
          * in sshconnect2.c. sftp follows with its own two lines, from
          * sigchld_handler() in sftp.c and get_msg_extended() in
-         * sftp-client.c.
+         * sftp-client.c, and the ssh of each jump host, hung up then, may
+         * with one from client_loop() in clientloop.c. A server printing
+         * them all itself on a terminal is not taken for ssh: "Connection
+         * to host closed." comes after what it prints.
          */
         private val HOST_KEY_CHANGED = Regex(
             """Host key for (\S+) has changed and you have requested strict checking\.\r*\n""" +
-                """Host key verification failed\.\r*\n(?:\r?Connection closed\.? *\r*\n){0,2}$""")
+                """Host key verification failed\.\r*\n(?:\r?(?:Connection closed\.? *|Killed by signal \d+\.|""" +
+                """client_loop: send disconnect: Broken pipe)\r*\n)*$""")
         private const val SSH_FAILED = 255
         private const val SOFT_RESET = "\u001b[!p"
         private const val MAX_PENDING = 1 shl 20
