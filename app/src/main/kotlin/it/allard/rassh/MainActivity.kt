@@ -180,7 +180,7 @@ class MainActivity : Activity(), SessionService.Listener {
         }
         if (question.get()) return
         question.set(true)
-        setUpVault(vault) { protect() }
+        setUpVault(vault, { question.set(false) }) { protect() }
     }
 
     /*

@@ -133,7 +133,7 @@ fun Activity.unlessInvalidated(vault: Vault, failed: () -> Unit, then: (Cipher?)
 }
 
 /* closed is called once the dialog is gone. */
-private fun Activity.vaultInvalidated(vault: Vault, closed: () -> Unit = {}) =
+private fun Activity.vaultInvalidated(vault: Vault, closed: () -> Unit) =
     /* Not telling of keys lost when there were none, as after deleting them all. */
     offerReset(if (holdsKeys(vault)) R.string.vault_invalidated else R.string.vault_invalidated_empty, {
         /* Not one set up anew meanwhile, from another screen. */
@@ -196,12 +196,17 @@ fun Context.hasStrongBiometric(): Boolean = strongBiometric() == BiometricManage
 
 /**
  * Create the Keystore key, asking first whether a new fingerprint
- * enrollment should destroy it. done is called once it exists.
+ * enrollment should destroy it. done is called once it exists, later
+ * when the Keystore cannot tell now whether the old one is gone.
  */
-fun Activity.setUpVault(vault: Vault, done: () -> Unit) {
+fun Activity.setUpVault(vault: Vault, later: () -> Unit, done: () -> Unit) {
     if (vault.isSetUp) return done()
-    /* A new Keystore key could never read the keys left by the old one. */
-    if (vault.exists) return vaultInvalidated(vault)
+    /*
+     * A new Keystore key could never read the keys left by the old one. A
+     * Keystore failing for a moment tells of no key as well: only one it
+     * says is gone is.
+     */
+    if (vault.exists) return unlessInvalidated(vault, {}) { later() }
     val biometric = strongBiometric()
     if (biometric != BiometricManager.BIOMETRIC_SUCCESS) {
         /* Rarely anything the user can change: said until OK is tapped, not at each start. */
