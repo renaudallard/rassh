@@ -22,6 +22,9 @@ class Paths(context: Context) {
     val config = File(sshDir, "config")
     /* $TMPDIR, private to the app, the agents of connections put their sockets there. */
     val tmp: File = context.cacheDir
+    /* The start file of interactive shells, which find it in $ENV. */
+    private val shellRc = File(home, ".mkshrc")
+    private val assets = context.assets
     private val bin = File(home, "bin")
     private val lib = context.applicationInfo.nativeLibraryDir
     val ssh = program("ssh")
@@ -36,6 +39,7 @@ class Paths(context: Context) {
         "TERM=xterm-256color",
         "LANG=C.UTF-8",
         "TMPDIR=$tmp",
+        "ENV=$shellRc",
     )
 
     private fun program(name: String) = "$lib/lib$name.so"
@@ -68,6 +72,19 @@ class Paths(context: Context) {
             tmp.delete()
             Os.symlink(program(name), tmp.path)
             Os.rename(tmp.path, link.path)
+        }
+    }
+
+    /*
+     * Write the start file of shells when there is none, not even a link:
+     * once there it is the user's.
+     */
+    fun makeShellRc() {
+        if (!isMissing(shellRc.toPath())) return
+        try {
+            writePrivate(shellRc, assets.open("mkshrc").use { it.readBytes() })
+        } catch (_: IOException) {
+            /* sh only has a plain prompt then: a full disk must not stop sessions. */
         }
     }
 

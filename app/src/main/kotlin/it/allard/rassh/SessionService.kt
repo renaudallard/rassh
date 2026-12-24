@@ -156,9 +156,10 @@ class SessionService : Service() {
         } catch (e: ErrnoException) {
             e.rethrowAsIOException()
         }
+        paths.makeShellRc()
         removeKeyLinks(paths)
         val prefs = getSharedPreferences(TerminalView.PREFS, MODE_PRIVATE)
-        val session = Session(nextId++, name, server, target, path, argv, paths.env, cwd, fds,
+        val session = Session(nextId++, name, server, target, path, argv, paths.env + "PWD=$cwd", cwd, fds,
             prefs.getInt(TerminalView.PREF_COLUMNS, COLUMNS), prefs.getInt(TerminalView.PREF_ROWS, ROWS),
             { getString(R.string.session_exited, it) }, { changed() }, pipes)
         _sessions.add(session)

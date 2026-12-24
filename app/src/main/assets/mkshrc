@@ -1,0 +1,33 @@
+# Read by each interactive sh in rassh. The app writes this file when there is
+# none, change it as you like.
+
+# Other shells, such as BusyBox's, read it too but do not know what follows,
+# and a modified /system/etc/mkshrc may read it a second time.
+[ -n "${KSH_VERSION:-}" ] && [ -z "${rc_read:-}" ] || return 0
+
+rc_read=1
+[ -r /system/etc/mkshrc ] && . /system/etc/mkshrc
+unset rc_read
+
+# sh cannot wrap the line it edits, a long command scrolls sideways. Without
+# line editing it wraps, but the arrow keys and Tab no longer work:
+#set +o emacs
+
+# As Android's prompt, the status of a failed command before the folder, but
+# with ~ for the home directory and a long path cut to about a third of the
+# screen, to leave room for the command. The path is cut by its letters, then
+# by its width, as some letters take two columns. That width is negative when
+# sh does not know it, for a path with an emoji.
+if (( USER_ID )); then PS1='$'; else PS1='#'; fi
+PS1='${|
+	local e=$? d=${PWD:-?} n=$((COLUMNS / 3))
+
+	(( n < 7 )) && n=7
+	[[ $d/ = "$HOME"/* ]] && d=\~${d#"$HOME"}
+	(( ${#d} > n )) && d=...${d:3 - n}
+	while (( ${%d} > n )); do d=...${d:4}; done
+	(( e )) && d="$e|$d"
+	REPLY=$d
+
+	return $e
+} '"$PS1 "

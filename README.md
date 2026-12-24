@@ -111,7 +111,13 @@ keys are encrypted and unlocked with it.
   app user, in its home directory, with `ssh`, `scp`, `sftp`, `ssh-add`,
   `ssh-agent` and `ssh-keygen` first in `PATH`. It is given no agent, so
   only keys in clear are found there. With All files access it also
-  reads and writes your files in shared storage, under `/sdcard`
+  reads and writes your files in shared storage, under `/sdcard`. This
+  `sh` cannot wrap the line it edits: a command longer than the screen
+  scrolls sideways, a `<`, `>` or `*` at the end telling that a part is
+  hidden, so its prompt is kept short. That prompt is set in
+  `~/.mkshrc`, which is yours to change, rassh only writes it when there
+  is none. With `set +o emacs` there, long commands wrap, but the arrow
+  keys and Tab no longer work
 - **Encrypted keys** - private keys live in a vault sealed by the Android
   Keystore and opened with a fingerprint, see [Key storage](#key-storage)
 - **Agent** - each connection gets an `ssh-agent` of its own holding the
@@ -513,6 +519,7 @@ fastlane/ store descriptions, screenshots and changelogs, read by F-Droid
 | **Programs** | Android only lets an app execute files from its native library directory, so each program ships as `lib<name>.so`, e.g. `libssh.so`, extracted at install time |
 | **Home** | `$HOME` is the app files directory, so `~/.ssh` is private and excluded from backups and device transfers |
 | **PATH** | `~/bin` holds links named after the programs and comes first in `PATH`: `ssh` finds itself there for `ProxyJump`, as do `scp`, `sftp` and `ProxyCommand ssh -W` lines |
+| **ENV** | Interactive shells read `~/.mkshrc`, which starts with Android's own `/system/etc/mkshrc`. `PWD` names the directory a session starts in as `$HOME` does, `/data/user/0/...`, where the kernel says `/data/data/...` |
 | **getpwuid** | Bionic reports `/data` as the home of app users. The programs are linked with `-Wl,--wrap=getpwuid` and `native/homedir.c` answers `$HOME` |
 | **SSHFP** | The resolver behind `res_query()` reaches no DNS server from an app, so `VerifyHostKeyDNS` found nothing. The programs are linked with `-Wl,--wrap=res_query` and `native/dns.c` sends the query to the system resolver with `android_res_nquery()`. It clears the authenticated data bit of the answer, which anyone answering on the network could set, as OpenBSD and glibc do by default: a fingerprint found shows as matching and ssh still asks |
 | **Files** | The browser runs `ssh -s host sftp` with pipes as its standard input and output and speaks SFTP version 3 to it. ssh keeps the terminal for its messages and questions, shown while connecting. Files on the phone are opened through unstable content provider clients, held until closed: with those of `ContentResolver`, Android ends the app and its sessions along with a storage app that dies |
