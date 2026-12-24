@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.Environment
+import android.os.SystemClock
 import android.os.storage.StorageManager
 import android.provider.Settings
 import android.system.ErrnoException
@@ -412,14 +413,24 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
             get() = server == null
     }
 
-    /* Start l, asking first when a session to the same server runs already, which it may go back to. */
+    /* When launch() was last done, or its question closed. */
+    private var launchedAt = 0L
+
+    /* Start l, asking first when a session to the same server runs already. */
     private fun launch(l: Launch) {
         val service = binding.service ?: return
+        /*
+         * The second tap of a double tap, when what the first one opened
+         * does not cover the list yet, or when it closed the question.
+         */
+        if (SystemClock.uptimeMillis() - launchedAt < DOUBLE_TAP) return
         val running = if (l.browse) null else service.sessions.lastOrNull { it.isRunning && it.server == l.server }
-        if (running == null) {
-            open(service, l)
-            return
-        }
+        if (running == null) open(service, l) else askSecond(service, l, running)
+        launchedAt = SystemClock.uptimeMillis()
+    }
+
+    /* Whether to start l too or go back to the session running. */
+    private fun askSecond(service: SessionService, l: Launch, running: Session) {
         AlertDialog.Builder(this)
             .setMessage(if (l.server == LOCAL) getString(R.string.second_shell)
                 else getString(R.string.second_session, l.server))
@@ -432,7 +443,9 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
                     toast(getString(R.string.session_gone))
             }
             .setNegativeButton(R.string.cancel, null)
+            .setOnDismissListener { launchedAt = SystemClock.uptimeMillis() }
             .show()
+            .ignoreSecondTap()
     }
 
     /*
@@ -813,6 +826,12 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
         private const val SCROLL_STEP = 8
         /* When the check before a delete is said to run, in ms. */
         private const val SLOW_CHECK = 500L
+        /*
+         * The longest from one tap to the next in a double tap, in ms.
+         * Android's own time only runs from lifting the finger to touching
+         * again.
+         */
+        private const val DOUBLE_TAP = 500L
         private const val PRIVACY_URL = "https://github.com/renaudallard/rassh/blob/main/PRIVACY.md"
     }
 }

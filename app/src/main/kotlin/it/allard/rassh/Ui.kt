@@ -24,6 +24,7 @@ import android.os.NetworkOnMainThreadException
 import android.os.OperationCanceledException
 import android.os.ParcelFileDescriptor
 import android.os.RemoteException
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.system.ErrnoException
@@ -31,8 +32,11 @@ import android.system.Os
 import android.system.OsConstants
 import android.text.InputType
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.Window
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.BaseAdapter
@@ -427,6 +431,25 @@ fun Context.deleteDocument(uri: Uri) {
  */
 fun Intent.forSession(session: Session): Intent =
     putExtra(EXTRA_SESSION, session.id).putExtra(EXTRA_OPENED, session.opened)
+
+/**
+ * Have a dialog just shown ignore the second tap of a double tap on what
+ * opened it, which would answer or close it unread.
+ */
+fun Dialog.ignoreSecondTap() {
+    val window = window ?: return
+    val callback = window.callback
+    val shownAt = SystemClock.uptimeMillis()
+    window.callback = object : Window.Callback by callback {
+        private var ignored = false
+
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+            if (e.actionMasked == MotionEvent.ACTION_DOWN)
+                ignored = e.eventTime - shownAt < ViewConfiguration.getDoubleTapTimeout()
+            return ignored || callback.dispatchTouchEvent(e)
+        }
+    }
+}
 
 /*
  * Call dismissed once dialog is gone, also when the screen goes, recreated
