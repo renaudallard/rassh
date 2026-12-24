@@ -107,17 +107,17 @@ keys are encrypted and unlocked with it.
   quoted as sh does, a `#` starting a word commenting out the rest of
   the line. The field takes 4096 characters, what is pasted past them is
   cut
-- **Local shell** - from the menu, Android's own `sh` and toybox as the
-  app user, in its home directory, with `ssh`, `scp`, `sftp`, `ssh-add`,
-  `ssh-agent` and `ssh-keygen` first in `PATH`. It is given no agent, so
-  only keys in clear are found there. With All files access it also
-  reads and writes your files in shared storage, under `/sdcard`. This
-  `sh` cannot wrap the line it edits: a command longer than the screen
-  scrolls sideways, a `<`, `>` or `*` at the end telling that a part is
-  hidden, so its prompt is kept short. That prompt is set in
-  `~/.mkshrc`, which is yours to change, rassh only writes it when there
-  is none. With `set +o emacs` there, long commands wrap, but the arrow
-  keys and Tab no longer work
+- **Local shell** - in the menu and at the end of the host list,
+  Android's own `sh` and toybox as the app user, in its home directory,
+  with `ssh`, `scp`, `sftp`, `ssh-add`, `ssh-agent` and `ssh-keygen`
+  first in `PATH`. It is given no agent, so only keys in clear are found
+  there. With All files access it also reads and writes your files in
+  shared storage, under `/sdcard`. This `sh` cannot wrap the line it
+  edits: a command longer than the screen scrolls sideways, a `<`, `>`
+  or `*` at the end telling that a part is hidden, so its prompt is kept
+  short. That prompt is set in `~/.mkshrc`, which is yours to change,
+  rassh only writes it when there is none. With `set +o emacs` there,
+  long commands wrap, but the arrow keys and Tab no longer work
 - **Encrypted keys** - private keys live in a vault sealed by the Android
   Keystore and opened with a fingerprint, see [Key storage](#key-storage)
 - **Agent** - each connection gets an `ssh-agent` of its own holding the
@@ -244,11 +244,12 @@ keys are encrypted and unlocked with it.
 - **Sessions** - several at once, kept alive by a foreground service and
   reached from its notification or from Sessions in the main menu.
   Opening a second one to the same saved host, with `ssh`, `sftp` or
-  `scp`, or with the same quick connect text, asks first, offering to go
-  back to the latest one, and a saved host with an `ssh`, `sftp` or
-  `scp` session running says so in the list. Sessions reaching the same
-  server, local shells included, show when they were opened, as do file
-  browsers of the same host
+  `scp`, or with the same quick connect text, or a second local shell,
+  asks first, offering to go back to the latest one. A saved host with
+  an `ssh`, `sftp` or `scp` session running says so in the list, and so
+  does the local shell. Sessions reaching the same server, local shells
+  included, show when they were opened, as do file browsers of the same
+  host
 - **Terminal** - 256 and 24 bit colors, alternate screen, scroll
   regions, wide characters, DEC line drawing, bracketed paste, reverse
   video, scrollback with a swipe or a fling, the swipe sending the arrow

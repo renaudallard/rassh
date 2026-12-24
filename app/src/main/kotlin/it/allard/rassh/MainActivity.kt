@@ -117,12 +117,14 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
         adapter = TwoLineAdapter(this)
         list = findViewById(R.id.hosts)
         list.adapter = adapter
-        list.emptyView = findViewById(R.id.empty)
         list.setOnItemClickListener { _, _, position, _ ->
-            val name = hosts[position].name
-            launch(Launch(name, paths.ssh, SSH + name, paths.home.path, name))
+            val name = hosts.getOrNull(position)?.name
+            if (name == null) localShell()
+            else launch(Launch(name, paths.ssh, SSH + name, paths.home.path, name))
         }
         list.setOnItemLongClickListener { _, view, position, _ ->
+            /* The local shell is no host: it has no menu and stays last. */
+            if (position == hosts.size) return@setOnItemLongClickListener false
             held = position
             heldFrom = position
             moving = false
@@ -261,6 +263,8 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
         stale = false
         adapter.held = -1
         adapter.items = rows()
+        /* Not the list's own empty view, the local shell is always in the list. */
+        findViewById<View>(R.id.empty).visibility = if (hosts.isEmpty()) View.VISIBLE else View.GONE
     }
 
     /*
@@ -317,7 +321,7 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
     private fun follow() {
         /* A small window may leave the list no height. */
         val y = heldY.toInt().coerceAtMost(list.height - 1).coerceAtLeast(0)
-        val to = list.pointToPosition(list.width / 2, y)
+        val to = list.pointToPosition(list.width / 2, y).coerceAtMost(hosts.lastIndex)
         if (to == AdapterView.INVALID_POSITION || to == held) return
         hosts = hosts.toMutableList().apply { add(to, removeAt(held)) }
         held = to
@@ -361,10 +365,13 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
         loadHosts()
     }
 
-    /* A host with a session running to it says so. */
+    /* The hosts, then the local shell. One with a session running says so. */
     private fun rows(): List<Pair<String, String>> {
         val open = binding.service?.sessions.orEmpty().filter { it.isRunning }.mapNotNull { it.server }.toSet()
-        return hosts.map { it.name to if (it.name in open) getString(R.string.host_open, summary(it)) else summary(it) }
+        fun row(title: String, text: String, server: String) =
+            title to if (server in open) getString(R.string.host_open, text) else text
+        return hosts.map { row(it.name, summary(it), it.name) } +
+            row(getString(R.string.local_shell), getString(R.string.on_phone), LOCAL)
     }
 
     private fun summary(h: Host): String = buildString {
@@ -414,7 +421,8 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
             return
         }
         AlertDialog.Builder(this)
-            .setMessage(getString(R.string.second_session, l.server))
+            .setMessage(if (l.server == LOCAL) getString(R.string.second_shell)
+                else getString(R.string.second_session, l.server))
             .setPositiveButton(R.string.open_session) { _, _ -> open(service, l) }
             .setNeutralButton(R.string.switch_session) { _, _ ->
                 /* Ended meanwhile, it shows why. Closed, from the terminal screen for one, it is said. */
@@ -435,7 +443,8 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
      */
     private fun open(service: SessionService, l: Launch) {
         val names = try {
-            vault.names()
+            /* The local shell gets none, see localShell(). */
+            if (l.server == LOCAL) emptyList() else vault.names()
         } catch (e: IOException) {
             toast(getString(R.string.vault_error, e.reason))
             emptyList()
@@ -513,9 +522,7 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
      * the programs only find keys in clear.
      */
     private fun localShell() {
-        val service = binding.service ?: return
-        val l = Launch(getString(R.string.local_shell), SHELL, listOf("sh"), paths.home.path, LOCAL)
-        start(service, l, l.path, l.argv, emptyList())
+        launch(Launch(getString(R.string.local_shell), SHELL, listOf("sh"), paths.home.path, LOCAL))
     }
 
     /*
@@ -795,9 +802,9 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
         private const val MENU_FILES = 11
         private const val MENU_LOCAL = 12
         /*
-         * The server of local shells, for the labels of sessions opened
-         * together. Empty, as no destination is: a host named localhost
-         * is another server.
+         * The server of local shells, which tells their sessions from the
+         * others. Empty, as no destination is: a host named localhost is
+         * another server.
          */
         private const val LOCAL = ""
         private const val REQUEST_EXPORT = 1
