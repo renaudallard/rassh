@@ -1,0 +1,2 @@
+- The local shell has a shorter prompt, so more of a long command fits on the line (#2)
+- You can change that prompt in ~/.mkshrc
