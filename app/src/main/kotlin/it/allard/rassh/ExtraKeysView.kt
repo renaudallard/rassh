@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import it.allard.rassh.terminal.KeyEncoder
@@ -45,14 +46,17 @@ class ExtraKeysView(context: Context, attrs: AttributeSet?) : LinearLayout(conte
         build()
     }
 
-    /* Sizes are in pixels once made, the rows are made again for a new display size. */
+    /* Sizes are in pixels once made, the rows are made again for a new display or window size. */
     private fun build() {
         modifierViews.clear()
-        /* One row where they all fit: a wide window is often a low one, as with a phone on its side. */
-        for (row in if (resources.configuration.screenWidthDp < WIDE) ROWS else listOf(ROWS.flatten())) {
+        /* With the bars, which the configuration leaves out before Android 15. */
+        val window = context.getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
+        /* One row where they all fit and the terminal needs the height, as with a phone on its side. */
+        val single = window.width() >= dp(WIDE) && window.height() < dp(HIGH)
+        for (row in if (single) listOf(KEYS.keys) else ROWS) {
             val line = LinearLayout(context)
             line.orientation = HORIZONTAL
-            for ((label, action) in row) line.addView(key(label, action), LayoutParams(0, dp(44), 1f))
+            for (label in row) line.addView(key(label, KEYS.getValue(label)), LayoutParams(0, dp(44), 1f))
             addView(line, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
     }
@@ -160,32 +164,40 @@ class ExtraKeysView(context: Context, attrs: AttributeSet?) : LinearLayout(conte
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, n.toFloat(), resources.displayMetrics).toInt()
 
     companion object {
-        /* In dp, 40 for each key. */
+        /* In dp, about 40 for each key in one row. */
         private const val WIDE = 640
+        /*
+         * In dp. With the display sizes Android comes with, phones on their
+         * side have up to 527, at the smallest, and tablets of 800 by default
+         * 533, at the largest.
+         */
+        private const val HIGH = 530
         private const val REPEAT_DELAY = 400L
         private const val REPEAT_INTERVAL = 50L
 
+        /* By label, in the order they have in one row. */
+        private val KEYS = mapOf(
+            "ESC" to Action.Special(Key.ESCAPE),
+            "TAB" to Action.Special(Key.TAB),
+            "CTRL" to Action.Modifier(KeyEncoder.CTRL),
+            "ALT" to Action.Modifier(KeyEncoder.ALT),
+            "/" to Action.Text("/"),
+            "|" to Action.Text("|"),
+            "-" to Action.Text("-"),
+            "~" to Action.Text("~"),
+            "HOME" to Action.Special(Key.HOME),
+            "END" to Action.Special(Key.END),
+            "PGUP" to Action.Special(Key.PAGE_UP),
+            "PGDN" to Action.Special(Key.PAGE_DOWN),
+            "←" to Action.Special(Key.LEFT),
+            "↓" to Action.Special(Key.DOWN),
+            "↑" to Action.Special(Key.UP),
+            "→" to Action.Special(Key.RIGHT),
+        )
+
         private val ROWS = listOf(
-            listOf(
-                "ESC" to Action.Special(Key.ESCAPE),
-                "/" to Action.Text("/"),
-                "|" to Action.Text("|"),
-                "-" to Action.Text("-"),
-                "HOME" to Action.Special(Key.HOME),
-                "↑" to Action.Special(Key.UP),
-                "END" to Action.Special(Key.END),
-                "PGUP" to Action.Special(Key.PAGE_UP),
-            ),
-            listOf(
-                "TAB" to Action.Special(Key.TAB),
-                "CTRL" to Action.Modifier(KeyEncoder.CTRL),
-                "ALT" to Action.Modifier(KeyEncoder.ALT),
-                "~" to Action.Text("~"),
-                "←" to Action.Special(Key.LEFT),
-                "↓" to Action.Special(Key.DOWN),
-                "→" to Action.Special(Key.RIGHT),
-                "PGDN" to Action.Special(Key.PAGE_DOWN),
-            ),
+            listOf("ESC", "/", "|", "-", "HOME", "↑", "END", "PGUP"),
+            listOf("TAB", "CTRL", "ALT", "~", "←", "↓", "→", "PGDN"),
         )
     }
 }

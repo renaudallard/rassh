@@ -48,10 +48,11 @@ keys are encrypted and unlocked with it.
 - **OpenSSH programs** - `ssh`, `ssh-keygen`, `ssh-agent`, `ssh-add`, `scp`
   and `sftp` from OpenSSH 10.6p2, built with LibreSSL 4.4.1
 - **Extra keys** - two rows below the terminal, `ESC` `/` `|` `-` `HOME`
-  `↑` `END` `PGUP` and `TAB` `CTRL` `ALT` `~` `←` `↓` `→` `PGDN`, in one
-  row where the window is wide, as with the phone on its side. `CTRL`
-  and `ALT` apply to the next key, typed or tapped, and `ESC`, `TAB`,
-  `HOME`, `END`, arrows and page keys repeat while held
+  `↑` `END` `PGUP` and `TAB` `CTRL` `ALT` `~` `←` `↓` `→` `PGDN`, or one
+  row with the arrows at its end where the window is wide but low, as
+  with the phone on its side. `CTRL` and `ALT` apply to the next key,
+  typed or tapped, and `ESC`, `TAB`, `HOME`, `END`, arrows and page keys
+  repeat while held
 - **Saved hosts** - kept as `Host` blocks of `~/.ssh/config`: host name,
   user, port, identity file, local, remote and dynamic forwards, plus
   any other `ssh_config(5)` option. Other blocks, `Host *`, `Match` and
