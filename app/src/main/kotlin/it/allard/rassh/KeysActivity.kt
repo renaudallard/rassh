@@ -1,6 +1,5 @@
 package it.allard.rassh
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -29,7 +28,7 @@ import java.security.GeneralSecurityException
 import kotlin.concurrent.thread
 
 /** Private keys, generated and converted by ssh-keygen, kept in the vault. */
-class KeysActivity : Activity() {
+class KeysActivity : Screen() {
     private lateinit var paths: Paths
     private lateinit var vault: Vault
     private var declined = emptySet<String>()
@@ -222,7 +221,7 @@ class KeysActivity : Activity() {
             .setView(layout)
             .setPositiveButton(R.string.generate, null)
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .open()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val n = name.text.toString().trim()
             val error = checkName(n)
@@ -268,7 +267,7 @@ class KeysActivity : Activity() {
             .setView(dialogLayout(name))
             .setPositiveButton(R.string.import_, null)
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .open()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val n = name.text.toString().trim()
             val error = checkName(n)
@@ -380,7 +379,7 @@ class KeysActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle(name)
             .setItems(actions.map { getString(it.first) }.toTypedArray()) { _, which -> actions[which].second() }
-            .show()
+            .open()
     }
 
     /* The file is not ssh's, another format of the same key may be what the user wants kept. */
@@ -389,7 +388,7 @@ class KeysActivity : Activity() {
             .setMessage(getString(R.string.replace_public_key, name))
             .setPositiveButton(R.string.replace) { _, _ -> derivePublicKey(name) }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .open()
     }
 
     private fun showPublicKey(name: String, pub: String) {
@@ -401,7 +400,7 @@ class KeysActivity : Activity() {
                     .setPrimaryClip(ClipData.newPlainText(name, pub))
             }
             .setNegativeButton(android.R.string.ok, null)
-            .show()
+            .open()
         dialog.findViewById<TextView>(android.R.id.message)?.setTextIsSelectable(true)
     }
 
@@ -412,7 +411,7 @@ class KeysActivity : Activity() {
             .setView(dialogLayout(field))
             .setPositiveButton(R.string.rename, null)
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .open()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val to = field.text.toString().trim()
             if (to == name) {
@@ -494,7 +493,7 @@ class KeysActivity : Activity() {
             .setMessage(getString(R.string.delete_key, name))
             .setPositiveButton(R.string.delete) { _, _ -> removeKey(name) }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .open()
     }
 
     private fun removeKey(name: String) {

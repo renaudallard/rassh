@@ -569,6 +569,7 @@ class TerminalView(context: Context, attrs: AttributeSet?) : View(context, attrs
                     MENU_PASTE -> paste()
                 }
                 mode.finish()
+                switched()
                 return true
             }
 

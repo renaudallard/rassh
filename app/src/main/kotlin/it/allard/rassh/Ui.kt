@@ -38,7 +38,9 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowInsets
+import android.view.WindowManager.LayoutParams
 import android.view.inputmethod.EditorInfo
+import android.view.inspector.WindowInspector
 import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -46,6 +48,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import java.io.IOException
+import kotlin.math.abs
 
 const val EXTRA_SESSION = "it.allard.rassh.SESSION"
 const val EXTRA_OPENED = "it.allard.rassh.OPENED"
@@ -131,7 +134,7 @@ fun Context.toast(message: String) {
 /** message in a dialog, a toast cuts it short after two lines, or a toast once the screen is gone. */
 fun Activity.sayInFull(message: String) {
     if (isDestroyed) applicationContext.toast(message)
-    else AlertDialog.Builder(this).setMessage(message).setPositiveButton(android.R.string.ok, null).show()
+    else AlertDialog.Builder(this).setMessage(message).setPositiveButton(android.R.string.ok, null).open()
 }
 
 /*
@@ -141,10 +144,10 @@ fun Activity.sayInFull(message: String) {
 fun Activity.busy(title: Int): AlertDialog {
     val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
     bar.isIndeterminate = true
-    val dialog = AlertDialog.Builder(this).setTitle(title).setView(dialogLayout(bar)).create()
+    val builder = AlertDialog.Builder(this).setTitle(title).setView(dialogLayout(bar))
     /* A fingerprint prompt outlives a screen recreated meanwhile, as by a theme change: none to show it on. */
-    if (isDestroyed || isFinishing) return dialog
-    dialog.show()
+    if (isDestroyed || isFinishing) return builder.create()
+    val dialog = builder.open()
     dialog.setCanceledOnTouchOutside(false)
     dismissWithScreen(dialog) {}
     return dialog
@@ -175,11 +178,112 @@ fun Context.onlyDocuments(data: Intent): Boolean {
     return false
 }
 
+/* When a dialog, a menu or a drop-down last closed, or switched() was last called. */
+private var switchedAt = 0L
+
+/** To call when a tap closes a screen, or a bar that never took the focus. */
+fun switched() {
+    switchedAt = SystemClock.uptimeMillis()
+}
+
+/* The window from which a menu or a drop-down took the focus, while that one is up. */
+private var covered: IBinder? = null
+
+/* The menu or drop-down up in the window of this view closes, if there is one. */
+private fun View.uncovered() {
+    if (covered != windowToken) return
+    switched()
+    covered = null
+}
+
+/*
+ * To call when the window of decor gets or loses the focus, as a drop-down
+ * does not tell when it opens or closes. It is a window within that one
+ * and takes the focus, unlike the handles of a selection.
+ */
+private fun focusChanged(decor: View, hasFocus: Boolean) {
+    if (hasFocus) return decor.uncovered()
+    val menu = WindowInspector.getGlobalWindowViews().find {
+        val p = it.layoutParams as LayoutParams
+        p.token == decor.windowToken && p.flags and LayoutParams.FLAG_NOT_FOCUSABLE == 0
+    } ?: return
+    covered = decor.windowToken
+    /* The focus may go on to a dialog or to another app instead of coming back. */
+    menu.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) {}
+        override fun onViewDetachedFromWindow(v: View) = decor.uncovered()
+    })
+}
+
+/**
+ * Whether a tap on this view that began at downAt is the second of a double
+ * tap that closed a dialog, a menu or a drop-down: it was not meant for
+ * what is behind. It may come before the focus is back.
+ */
+fun View.isSecondTap(downAt: Long): Boolean =
+    covered == windowToken && !hasWindowFocus() || downAt - switchedAt < ViewConfiguration.getDoubleTapTimeout()
+
+/** A screen of the app, on which such a second tap does nothing. */
+abstract class Screen : Activity() {
+    private var downY = 0f
+
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) downY = e.y
+        if (e.actionMasked == MotionEvent.ACTION_UP && isTap(e) && window.decorView.isSecondTap(e.downTime))
+            e.action = MotionEvent.ACTION_CANCEL
+        return super.dispatchTouchEvent(e)
+    }
+
+    /* Not a scroll or a long press: they go on, however early they began. */
+    private fun isTap(e: MotionEvent): Boolean =
+        abs(e.y - downY) <= ViewConfiguration.get(this).scaledTouchSlop &&
+            e.eventTime - e.downTime < ViewConfiguration.getLongPressTimeout()
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        focusChanged(window.decorView, hasFocus)
+    }
+
+    /* A tap in the file picker closed it, unlike Back. */
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode == RESULT_OK) switched()
+    }
+}
+
+/** Show the dialog, on which such a second tap does nothing either. */
+fun AlertDialog.Builder.open(): AlertDialog {
+    val dialog = show()
+    val window = dialog.window ?: return dialog
+    val callback = window.callback
+    window.callback = object : Window.Callback by callback {
+        private var ignored = false
+
+        /* All of the gesture: a button takes a tap that slips. */
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) ignored = window.decorView.isSecondTap(e.eventTime)
+            return ignored || callback.dispatchTouchEvent(e)
+        }
+
+        override fun onWindowFocusChanged(hasFocus: Boolean) {
+            callback.onWindowFocusChanged(hasFocus)
+            focusChanged(window.decorView, hasFocus)
+        }
+
+        override fun onDetachedFromWindow() {
+            callback.onDetachedFromWindow()
+            /* Not behind another screen, as at the end of a transfer. */
+            if (window.decorView.windowVisibility == View.VISIBLE) switched()
+        }
+    }
+    return dialog
+}
+
 /**
  * A screen that shows the keyboard again when it is recreated with it
  * up, for another theme for one, which Android 17 no longer does itself.
  */
-abstract class KeyboardActivity : Activity() {
+abstract class KeyboardActivity : Screen() {
     private var keyboard = false
 
     override fun onCreate(savedInstanceState: Bundle?) {

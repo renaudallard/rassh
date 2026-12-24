@@ -104,6 +104,8 @@ class ExtraKeysView(context: Context, attrs: AttributeSet?) : LinearLayout(conte
         v.setOnTouchListener { view, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    /* Pressed at once, Screen only knows a tap once it ends. */
+                    if (view.isSecondTap(e.eventTime)) return@setOnTouchListener true
                     view.isPressed = true
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     press(action, view)

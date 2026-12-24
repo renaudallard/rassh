@@ -186,7 +186,7 @@ fun Activity.importFrom(uri: Uri, paths: Paths, vault: Vault, inUse: () -> List<
         .setPositiveButton(R.string.import_append) { _, _ -> readExport(uri, paths, vault, false, inUse, done) }
         .setNeutralButton(R.string.import_replace) { _, _ -> readExport(uri, paths, vault, true, inUse, done) }
         .setNegativeButton(R.string.cancel, null)
-        .show()
+        .open()
 }
 
 private fun Activity.readExport(uri: Uri, paths: Paths, vault: Vault, replace: Boolean, inUse: () -> List<String>,
@@ -598,7 +598,7 @@ private fun Activity.askPassphrase(title: Int, choose: Boolean, cancelled: () ->
         .setView(if (choose) dialogLayout(first, second) else dialogLayout(first))
         .setPositiveButton(android.R.string.ok, null)
         .setNegativeButton(R.string.cancel, null)
-        .show()
+        .open()
     var used = false
     /* Taken away with the screen, the export would leave its empty file. */
     dismissWithScreen(dialog) {

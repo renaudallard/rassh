@@ -1,6 +1,5 @@
 package it.allard.rassh
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
@@ -47,7 +46,7 @@ import java.util.concurrent.atomic.AtomicLong
  * the pipes of its session. ssh's messages and questions show in a small
  * terminal while connecting. Leaving the browser ends the session.
  */
-class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
+class FilesActivity : Screen(), Session.Listener, SessionService.Listener {
     private val binding = ServiceBinding(this) { attach(it) }
     private lateinit var list: ListView
     private lateinit var pathView: TextView
@@ -124,7 +123,10 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
         status = findViewById(R.id.status)
         terminal = findViewById(R.id.terminal)
         /* "press Enter to close" once ssh is gone, as in the terminal screen. */
-        terminal.onCloseRequest = { finish() }
+        terminal.onCloseRequest = {
+            switched()
+            finish()
+        }
         terminal.savesSize = false
         list.adapter = adapter
         list.emptyView = status
@@ -305,7 +307,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                 worker.execute { dropResumable(host, r) }
             }
             .setNeutralButton(R.string.later, null)
-            .show()
+            .open()
     }
 
     private fun takePending() {
@@ -471,7 +473,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                 prefs.edit().putInt(PREF_SORT, which).apply()
                 rearrange()
             }
-            .show()
+            .open()
     }
 
     /* The rows go, the positions selected would be those of other entries. */
@@ -502,6 +504,8 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
 
         override fun onItemCheckedStateChanged(mode: ActionMode, position: Int, id: Long, checked: Boolean) {
             if (!checkingAll) showChecked(mode, false)
+            /* The selection ends with its last entry. */
+            if (list.checkedItemCount == 0) switched()
         }
 
         /* Its menu only changes around one, unless many changed at once. */
@@ -526,6 +530,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
             val picked = entries.filterIndexed { i, _ -> checked[i] }
             val dir = cwd
             mode.finish()
+            switched()
             if (picked.isEmpty()) return true
             when (item.itemId) {
                 SELECT_DOWNLOAD -> downloadAll(picked, dir ?: return true)
@@ -597,7 +602,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
         AlertDialog.Builder(this)
             .setTitle(shownName(e.name))
             .setItems(items.map { getString(it.first) }.toTypedArray()) { _, which -> items[which].second() }
-            .show()
+            .open()
     }
 
     private fun back() {
@@ -647,7 +652,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                 pick(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQUEST_DOWNLOAD_ALL)
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .open()
     }
 
     /*
@@ -986,7 +991,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                     uploadAll(uris, names, dir, existing.toSet())
                 }
                 .setNegativeButton(R.string.cancel, null)
-                .show()
+                .open()
         }
     }
 
@@ -1021,7 +1026,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
             .setMessage(R.string.replace_files)
             .setPositiveButton(R.string.replace) { _, _ -> go() }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .open()
     }
 
     /*
@@ -1133,7 +1138,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
             .setView(dialogLayout(field))
             .setPositiveButton(R.string.rename, null)
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .open()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             /* Unchanged as shown, before trimming: a name that is not UTF-8 would get U+FFFD for good. */
             if (field.text.toString() == shown) {
@@ -1185,7 +1190,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                 }
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .open()
     }
 
     private fun delete(e: SftpEntry, dir: String) {
@@ -1195,7 +1200,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                 shownName(e.name)))
             .setPositiveButton(R.string.delete) { _, _ -> change(dir) { remove(it, e, dir) } }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .open()
     }
 
     /* A folder typed in, from the one shown, ~ being the one the server started in. */
@@ -1225,7 +1230,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
                 }
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .open()
     }
 
     /*
@@ -1248,7 +1253,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
             .setView(dialogLayout(field))
             .setPositiveButton(R.string.create, null)
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .open()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val name = field.text.toString().trim()
             if (name.isEmpty() || '/' in name || name == "." || name == "..") {
@@ -1327,7 +1332,7 @@ class FilesActivity : Activity(), Session.Listener, SessionService.Listener {
              * to the file once the screen is gone.
              */
             .setOnCancelListener { session?.close() }
-            .show()
+            .open()
         dialog.setCanceledOnTouchOutside(false)
         /*
          * Shown until the transfer stops: the worker may wait on a stalled

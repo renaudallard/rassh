@@ -210,7 +210,7 @@ fun Activity.offerNewHostKey(paths: Paths, session: Session) {
                     if (left) sayInFull(getString(R.string.host_key_removed_shared, known.name)) else toast(getString(removed))
                 }
                 .setNegativeButton(R.string.host_key_keep, null)
-                .show()
+                .open()
             dismissWithScreen(dialog) { if (isDestroyed) offerAgain() }
         }
     }

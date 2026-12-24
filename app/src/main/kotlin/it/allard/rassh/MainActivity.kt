@@ -150,7 +150,21 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN)
             wanted.add(Manifest.permission.ACCESS_LOCAL_NETWORK)
         val missing = wanted.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 0)
+        if (missing.isEmpty()) return
+        askedAt = SystemClock.uptimeMillis()
+        requestPermissions(missing.toTypedArray(), 0)
+    }
+
+    /* When Android was last told to ask for permissions. */
+    private var askedAt = 0L
+
+    /*
+     * A tap closed Android's question, the second one of a double tap is
+     * not for the list. Once refused twice, Android asks no more and
+     * answers at once.
+     */
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, results: IntArray) {
+        if (SystemClock.uptimeMillis() - askedAt > UNASKED) switched()
     }
 
     override fun onResume() {
@@ -420,8 +434,9 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
     private fun launch(l: Launch) {
         val service = binding.service ?: return
         /*
-         * The second tap of a double tap, when what the first one opened
-         * does not cover the list yet, or when it closed the question.
+         * The second of two quick taps or presses of Enter, when what the
+         * first one opened does not cover the list yet, or when it closed
+         * the question.
          */
         if (SystemClock.uptimeMillis() - launchedAt < DOUBLE_TAP) return
         val running = if (l.browse) null else service.sessions.lastOrNull { it.isRunning && it.server == l.server }
@@ -444,7 +459,7 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
             }
             .setNegativeButton(R.string.cancel, null)
             .setOnDismissListener { launchedAt = SystemClock.uptimeMillis() }
-            .show()
+            .open()
             .ignoreSecondTap()
     }
 
@@ -561,7 +576,7 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
             }
             .setNeutralButton(R.string.continue_anyway) { _, _ -> action(paths.home.path) }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .open()
     }
 
     private fun sftp(host: String) {
@@ -598,7 +613,7 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
                     launch(Launch(getString(R.string.scp_title, host), paths.scp, argv, cwd, host))
                 }
                 .setNegativeButton(R.string.cancel, null)
-                .show()
+                .open()
         }
     }
 
@@ -672,7 +687,7 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
                 loadHosts()
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .open()
     }
 
     private fun about() {
@@ -697,7 +712,7 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
                     .setMessage(getString(R.string.about_text, version, ssh) + "\n\n" + licenses)
                     .setPositiveButton(android.R.string.ok, null)
                     .setNeutralButton(R.string.privacy) { _, _ -> openPrivacy() }
-                    .show()
+                    .open()
             }
         }
     }
@@ -826,6 +841,8 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
         private const val SCROLL_STEP = 8
         /* When the check before a delete is said to run, in ms. */
         private const val SLOW_CHECK = 500L
+        /* Nobody answers a question of Android sooner after it was told to ask, in ms. */
+        private const val UNASKED = 1000L
         /*
          * The longest from one tap to the next in a double tap, in ms.
          * Android's own time only runs from lifting the finger to touching

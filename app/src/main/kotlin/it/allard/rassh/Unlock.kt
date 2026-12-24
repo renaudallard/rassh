@@ -81,6 +81,8 @@ fun Activity.withVaultKey(
         if (!finished) {
             finished = true
             isPrompting = false
+            /* As with a dialog, a tap on Cancel or beside the prompt closed it. */
+            switched()
             then()
         }
     }
@@ -200,7 +202,7 @@ private fun Activity.offerReset(message: Int, reset: () -> Unit, closed: () -> U
             }
         }
         .setNegativeButton(R.string.cancel, null)
-        .show()
+        .open()
     dialog.ignoreSecondTap()
     /* closed() cleans up what the caller asked for, an export file for one. */
     dismissWithScreen(dialog, closed)
@@ -247,7 +249,7 @@ fun Activity.setUpVault(vault: Vault, later: () -> Unit, done: () -> Unit) {
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 if (noSensor) prefs.edit().putBoolean(PREF_TOLD_NO_SENSOR, true).apply()
             }
-            .show()
+            .open()
         return
     }
     fun create(invalidate: Boolean) {
@@ -270,7 +272,7 @@ fun Activity.setUpVault(vault: Vault, later: () -> Unit, done: () -> Unit) {
         .setPositiveButton(R.string.vault_invalidate) { _, _ -> create(true) }
         .setNegativeButton(R.string.vault_keep) { _, _ -> create(false) }
         .setCancelable(false)
-        .show()
+        .open()
 }
 
 /*

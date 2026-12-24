@@ -409,7 +409,7 @@ class HostActivity : KeyboardActivity() {
                     AlertDialog.Builder(this)
                         .setMessage(refusedMessage(refused))
                         .setPositiveButton(android.R.string.ok, null)
-                        .show()
+                        .open()
                     return@runOnUiThread
                 }
                 if (through.isNotEmpty()) {
@@ -417,7 +417,7 @@ class HostActivity : KeyboardActivity() {
                         .setMessage(getString(R.string.jump_rename, renamed, shownHosts(through)))
                         .setPositiveButton(R.string.rename) { _, _ -> write(text, read, n) }
                         .setNegativeButton(R.string.cancel, null)
-                        .show()
+                        .open()
                     return@runOnUiThread
                 }
                 write(text, read, n)

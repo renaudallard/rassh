@@ -127,6 +127,6 @@ fun Activity.withoutStrays(then: () -> Unit) {
             }
         }
         .setNegativeButton(R.string.strays_keep) { _, _ -> then() }
-        .show()
+        .open()
         .ignoreSecondTap()
 }

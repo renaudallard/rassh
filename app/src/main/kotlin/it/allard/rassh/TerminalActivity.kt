@@ -160,6 +160,7 @@ class TerminalActivity : KeyboardActivity(), Session.Listener, SessionService.Li
         if (SystemClock.uptimeMillis() - replacedAt < ViewConfiguration.getDoubleTapTimeout()) return
         val s = session ?: return
         binding.service?.remove(s)
+        switched()
     }
 
     private fun chooseSession() {
@@ -184,7 +185,7 @@ class TerminalActivity : KeyboardActivity(), Session.Listener, SessionService.Li
                     finish()
                 }
             }
-            .show()
+            .open()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
