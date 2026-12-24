@@ -1,0 +1,9 @@
+- Deleting a folder no longer deletes its content on servers that allow it
+- Resumed uploads no longer end corrupt on servers that empty or replace the file
+- File browser fixes for Cisco, wolfSSH, OpenList, AList and Erlang servers
+- A failed import leaves hosts and keys as they were
+- Fewer false alarms about lost keys
+- vim and emacs recognize the dark theme
+- More room for the terminal in landscape and small windows
+- The keyboard comes back after a theme change on Android 17
+- Many fixes
