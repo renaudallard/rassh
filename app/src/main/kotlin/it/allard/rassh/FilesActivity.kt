@@ -516,6 +516,7 @@ class FilesActivity : Screen(), Session.Listener, SessionService.Listener {
         }
 
         override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+            if (list.isSecondPick()) return true
             if (item.itemId == SELECT_ALL) {
                 checkingAll = true
                 try {
@@ -578,6 +579,8 @@ class FilesActivity : Screen(), Session.Listener, SessionService.Listener {
         val c = client() ?: return
         val dir = cwd ?: return
         val p = path(dir, e.name)
+        /* A second tap would open what the folder shows there, or look the link up again. */
+        switched()
         when {
             e.attrs.isDirectory -> load(p)
             /* Listed in the same task, see change(). */

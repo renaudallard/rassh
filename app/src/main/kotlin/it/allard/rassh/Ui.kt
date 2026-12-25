@@ -32,6 +32,7 @@ import android.system.Os
 import android.system.OsConstants
 import android.text.InputType
 import android.view.LayoutInflater
+import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -178,10 +179,10 @@ fun Context.onlyDocuments(data: Intent): Boolean {
     return false
 }
 
-/* When a dialog, a menu or a drop-down last closed, or switched() was last called. */
+/* When a screen or a dialog last opened, a dialog, a menu or a drop-down last closed, or switched() was last called. */
 private var switchedAt = 0L
 
-/** To call when a tap closes a screen, or a bar that never took the focus. */
+/** To call when a tap closes a screen, or a bar that never took the focus, or has a list show something else. */
 fun switched() {
     switchedAt = SystemClock.uptimeMillis()
 }
@@ -217,11 +218,22 @@ private fun focusChanged(decor: View, hasFocus: Boolean) {
 
 /**
  * Whether a tap on this view that began at downAt is the second of a double
- * tap that closed a dialog, a menu or a drop-down: it was not meant for
- * what is behind. It may come before the focus is back.
+ * tap that opened or closed something: it was not meant for what is there
+ * now. It may come before the focus is back.
  */
 fun View.isSecondTap(downAt: Long): Boolean =
     covered == windowToken && !hasWindowFocus() || downAt - switchedAt < ViewConfiguration.getDoubleTapTimeout()
+
+/**
+ * Whether an entry of a menu of this window is picked by such a second
+ * tap, which may come before the menu closes. To ask at each pick.
+ */
+fun View.isSecondPick(): Boolean {
+    if (SystemClock.uptimeMillis() - switchedAt < ViewConfiguration.getDoubleTapTimeout()) return true
+    /* The menu closes now, unless this is an icon of the toolbar. */
+    uncovered()
+    return false
+}
 
 /** A screen of the app, on which such a second tap does nothing. */
 abstract class Screen : Activity() {
@@ -249,11 +261,21 @@ abstract class Screen : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode == RESULT_OK) switched()
     }
+
+    override fun onMenuItemSelected(featureId: Int, item: MenuItem): Boolean =
+        window.decorView.isSecondPick() || super.onMenuItemSelected(featureId, item)
+
+    /* Called by startActivity() too. A second tap would press what the other screen has there. */
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        super.startActivityForResult(intent, requestCode, options)
+        switched()
+    }
 }
 
-/** Show the dialog, on which such a second tap does nothing either. */
+/** Show the dialog. Such a second tap neither opens it once more nor answers or closes it unread. */
 fun AlertDialog.Builder.open(): AlertDialog {
     val dialog = show()
+    switched()
     val window = dialog.window ?: return dialog
     val callback = window.callback
     window.callback = object : Window.Callback by callback {
@@ -535,25 +557,6 @@ fun Context.deleteDocument(uri: Uri) {
  */
 fun Intent.forSession(session: Session): Intent =
     putExtra(EXTRA_SESSION, session.id).putExtra(EXTRA_OPENED, session.opened)
-
-/**
- * Have a dialog just shown ignore the second tap of a double tap on what
- * opened it, which would answer or close it unread.
- */
-fun Dialog.ignoreSecondTap() {
-    val window = window ?: return
-    val callback = window.callback
-    val shownAt = SystemClock.uptimeMillis()
-    window.callback = object : Window.Callback by callback {
-        private var ignored = false
-
-        override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-            if (e.actionMasked == MotionEvent.ACTION_DOWN)
-                ignored = e.eventTime - shownAt < ViewConfiguration.getDoubleTapTimeout()
-            return ignored || callback.dispatchTouchEvent(e)
-        }
-    }
-}
 
 /*
  * Call dismissed once dialog is gone, also when the screen goes, recreated

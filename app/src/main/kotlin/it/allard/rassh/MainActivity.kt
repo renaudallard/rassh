@@ -460,7 +460,6 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
             .setNegativeButton(R.string.cancel, null)
             .setOnDismissListener { launchedAt = SystemClock.uptimeMillis() }
             .open()
-            .ignoreSecondTap()
     }
 
     /*
@@ -625,7 +624,7 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
         menu.menu.add(Menu.NONE, MENU_EDIT, 3, R.string.edit)
         menu.menu.add(Menu.NONE, MENU_DELETE, 4, R.string.delete)
         menu.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
+            if (!list.isSecondPick()) when (item.itemId) {
                 MENU_FILES -> launch(Launch(getString(R.string.files_title, name), paths.ssh,
                     SSH + NO_COMMAND + FILES + listOf("-s", name, "sftp"), paths.home.path, null))
                 MENU_SFTP -> sftp(name)

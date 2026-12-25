@@ -203,7 +203,6 @@ private fun Activity.offerReset(message: Int, reset: () -> Unit, closed: () -> U
         }
         .setNegativeButton(R.string.cancel, null)
         .open()
-    dialog.ignoreSecondTap()
     /* closed() cleans up what the caller asked for, an export file for one. */
     dismissWithScreen(dialog, closed)
 }
