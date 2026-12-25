@@ -1,0 +1,3 @@
+- The local shell can be moved in the host list: long press it and drag, as for hosts (#2)
+- It is no longer in the menu, only in the list (#2)
+- The file browser has a .. to open the folder above, up to /, also from the folder it started in (#2)
