@@ -756,7 +756,6 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
         /* In the menu, where it is found once the notification is gone. */
         if (binding.service?.sessions?.isNotEmpty() == true)
             menu.add(Menu.NONE, MENU_SESSIONS, 1, R.string.sessions)
-        menu.add(Menu.NONE, MENU_LOCAL, 1, R.string.local_shell)
         menu.add(Menu.NONE, MENU_KEYS, 2, R.string.keys)
             .setIcon(R.drawable.ic_key)
             .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
@@ -771,7 +770,6 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
             MENU_ADD -> startActivity(Intent(this, HostActivity::class.java))
             MENU_SESSIONS -> startActivity(Intent(this, TerminalActivity::class.java))
             MENU_KEYS -> startActivity(Intent(this, KeysActivity::class.java))
-            MENU_LOCAL -> localShell()
             MENU_EXPORT -> pick(
                 Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("application/octet-stream")
@@ -851,7 +849,6 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
         private const val MENU_EXPORT = 9
         private const val MENU_IMPORT = 10
         private const val MENU_FILES = 11
-        private const val MENU_LOCAL = 12
         /*
          * The server of local shells, which tells their sessions from the
          * others. Empty, as no destination is: a host named localhost is

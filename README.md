@@ -108,19 +108,19 @@ keys are encrypted and unlocked with it.
   quoted as sh does, a `#` starting a word commenting out the rest of
   the line. The field takes 4096 characters, what is pasted past them is
   cut
-- **Local shell** - in the menu and in the host list, at its end until
-  dragged to another row after a long press, as hosts are, Android's own
-  `sh` and toybox as the app user, in its home directory, with `ssh`,
-  `scp`, `sftp`, `ssh-add`, `ssh-agent` and `ssh-keygen` first in
-  `PATH`. The app keeps its row, which is neither in the config nor in
-  an export. It is given no agent, so only keys in clear are found
-  there. With All files access it also reads and writes your files in
-  shared storage, under `/sdcard`. This `sh` cannot wrap the line it
-  edits: a command longer than the screen scrolls sideways, a `<`, `>`
-  or `*` at the end telling that a part is hidden, so its prompt is kept
-  short. That prompt is set in `~/.mkshrc`, which is yours to change,
-  rassh only writes it when there is none. With `set +o emacs` there,
-  long commands wrap, but the arrow keys and Tab no longer work
+- **Local shell** - in the host list, at its end until dragged to
+  another row after a long press, as hosts are, Android's own `sh` and
+  toybox as the app user, in its home directory, with `ssh`, `scp`,
+  `sftp`, `ssh-add`, `ssh-agent` and `ssh-keygen` first in `PATH`. The
+  app keeps its row, which is neither in the config nor in an export. It
+  is given no agent, so only keys in clear are found there. With All
+  files access it also reads and writes your files in shared storage,
+  under `/sdcard`. This `sh` cannot wrap the line it edits: a command
+  longer than the screen scrolls sideways, a `<`, `>` or `*` at the end
+  telling that a part is hidden, so its prompt is kept short. That
+  prompt is set in `~/.mkshrc`, which is yours to change, rassh only
+  writes it when there is none. With `set +o emacs` there, long commands
+  wrap, but the arrow keys and Tab no longer work
 - **Encrypted keys** - private keys live in a vault sealed by the Android
   Keystore and opened with a fingerprint, see [Key storage](#key-storage)
 - **Agent** - each connection gets an `ssh-agent` of its own holding the
