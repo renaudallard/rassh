@@ -50,6 +50,7 @@ class FilesActivity : Screen(), Session.Listener, SessionService.Listener {
     private val binding = ServiceBinding(this) { attach(it) }
     private lateinit var list: ListView
     private lateinit var pathView: TextView
+    private lateinit var upView: TextView
     private lateinit var status: TextView
     private lateinit var terminal: TerminalView
     private val adapter by lazy { TwoLineAdapter(this) }
@@ -120,6 +121,12 @@ class FilesActivity : Screen(), Session.Listener, SessionService.Listener {
         list = findViewById(R.id.files)
         pathView = findViewById(R.id.path)
         pathView.setOnClickListener { goTo() }
+        upView = findViewById(R.id.up)
+        upView.setOnClickListener {
+            /* A second tap would go up twice. */
+            switched()
+            up()
+        }
         status = findViewById(R.id.status)
         terminal = findViewById(R.id.terminal)
         /* "press Enter to close" once ssh is gone, as in the terminal screen. */
@@ -259,10 +266,7 @@ class FilesActivity : Screen(), Session.Listener, SessionService.Listener {
             home = start
             /* Uploads still go there when it cannot be listed, a drop folder for one. */
             val first = cwd == null
-            if (first) {
-                cwd = start
-                pathView.text = shownName(start)
-            }
+            if (first) enter(start)
             showTerminal(false)
             /* The server just said where it starts, not asked again. */
             load(cwd ?: start, canonical = first)
@@ -388,13 +392,19 @@ class FilesActivity : Screen(), Session.Listener, SessionService.Listener {
         return Folder(dir, found, arrange(found, hidden, sort), hidden, sort)
     }
 
+    /* dir is the directory shown now, .. leads out of it unless it is the top. */
+    private fun enter(dir: String) {
+        cwd = dir
+        pathView.text = shownName(dir)
+        upView.visibility = if (dir == "/") View.GONE else View.VISIBLE
+    }
+
     private fun show(folder: Folder) {
         /* ssh went while the rows were made, see sessionsChanged(). */
         if (client() == null) return
         listed = true
-        cwd = folder.dir
+        enter(folder.dir)
         listing = folder.found
-        pathView.text = shownName(folder.dir)
         display(folder.shown)
         /* Changed while listing, with nothing listed yet to arrange again then. */
         if (folder.hidden != prefs.getBoolean(PREF_HIDDEN, false) || folder.sort != prefs.getInt(PREF_SORT, SORT_NAME)) rearrange()
@@ -402,7 +412,7 @@ class FilesActivity : Screen(), Session.Listener, SessionService.Listener {
 
     /*
      * up for the parent folder, entered even when it cannot be listed, Back
-     * must not get stuck below it.
+     * and .. must not get stuck below it.
      */
     private fun load(path: String, up: Boolean = false, canonical: Boolean = false) {
         val c = client() ?: return
@@ -411,10 +421,9 @@ class FilesActivity : Screen(), Session.Listener, SessionService.Listener {
             /* The folder shows empty with the reason, the status would otherwise stay on connecting. */
             if (client() != null && (!listed || up)) {
                 endSelection()
-                cwd = path
+                enter(path)
                 listing = emptyList()
                 entries = emptyList()
-                pathView.text = shownName(path)
                 status.text = getString(R.string.files_failed, e.reason)
                 adapter.items = emptyList()
             }
@@ -488,6 +497,8 @@ class FilesActivity : Screen(), Session.Listener, SessionService.Listener {
 
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
             selection = mode
+            /* Right above the entries, a tap beside the first one would lose the selection. */
+            upView.isEnabled = false
             /* The latest callback of a priority comes first. */
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, endOnBack)
             menu.add(Menu.NONE, SELECT_DOWNLOAD, 0, R.string.download)
@@ -544,6 +555,7 @@ class FilesActivity : Screen(), Session.Listener, SessionService.Listener {
         override fun onDestroyActionMode(mode: ActionMode) {
             onBackInvokedDispatcher.unregisterOnBackInvokedCallback(endOnBack)
             if (selection === mode) selection = null
+            upView.isEnabled = true
         }
     }
 
@@ -609,11 +621,11 @@ class FilesActivity : Screen(), Session.Listener, SessionService.Listener {
     }
 
     private fun back() {
-        val dir = cwd
-        if (dir == null || dir == home || dir == "/" || session?.isRunning != true) {
-            finish()
-            return
-        }
+        if (cwd == null || cwd == home || cwd == "/" || session?.isRunning != true) finish() else up()
+    }
+
+    private fun up() {
+        val dir = cwd ?: return
         /* Some servers end a folder with a slash, OpenSSH's on Windows a drive. */
         load(dir.trimEnd('/').substringBeforeLast('/').ifEmpty { "/" }, true)
     }
@@ -1441,6 +1453,7 @@ class FilesActivity : Screen(), Session.Listener, SessionService.Listener {
         if (!s.isRunning) {
             endSelection()
             status.setText(R.string.files_not_connected)
+            upView.visibility = View.GONE
             listing = emptyList()
             entries = emptyList()
             adapter.items = emptyList()

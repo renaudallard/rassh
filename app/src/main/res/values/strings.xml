@@ -74,6 +74,8 @@
     <!-- File browser -->
     <string name="files">Browse files</string>
     <string name="files_title">files %1$s</string>
+    <string name="up" translatable="false">..</string>
+    <string name="parent_folder">Parent folder</string>
     <string name="files_connecting">Connecting</string>
     <string name="files_empty">Empty folder</string>
     <string name="files_only_hidden">Only hidden files, shown from the menu</string>

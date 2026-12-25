@@ -154,7 +154,9 @@ keys are encrypted and unlocked with it.
   with it, though a jump host's ssh, which takes none of its options,
   follows its own `ControlMaster` setting. Tapping the path, or Go to
   folder in the menu, opens any folder, typed from the one shown, from
-  `/`, or from `~`, the folder the server started in. Files whose name
+  `/`, or from `~`, the folder the server started in. The `..` under the
+  path opens the folder above, up to `/`, as Back does until the folder
+  the server started in, where it closes the browser. Files whose name
   starts with a dot are hidden, as by `ls` in `sftp`, until Show hidden
   files is ticked in the menu. Sort by, there too, lists by name, by
   size, largest first, or by date, newest first, folders always on top,
