@@ -1,0 +1,5 @@
+- The local shell is now also the last row of the host list (#2)
+- Tablets and foldables have two rows of extra keys again, since 0.1.32 they had only one (#2)
+- With the phone on its side, the extra keys have a new order, the arrows side by side
+- A quick double tap could delete a file or a key before the question was read, type an extra key in the terminal, or open a host after Cancel: the second tap is now ignored
+- Opening a second local shell asks first, as for hosts

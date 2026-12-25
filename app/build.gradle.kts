@@ -10,8 +10,8 @@ android {
         applicationId = "it.allard.rassh"
         minSdk = 33
         targetSdk = 37
-        versionCode = 36
-        versionName = "0.1.33"
+        versionCode = 37
+        versionName = "0.1.34"
     }
 
     /* Local release builds are signed when given the keystore, CI signs after the build. */
