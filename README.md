@@ -108,10 +108,12 @@ keys are encrypted and unlocked with it.
   quoted as sh does, a `#` starting a word commenting out the rest of
   the line. The field takes 4096 characters, what is pasted past them is
   cut
-- **Local shell** - in the menu and at the end of the host list,
-  Android's own `sh` and toybox as the app user, in its home directory,
-  with `ssh`, `scp`, `sftp`, `ssh-add`, `ssh-agent` and `ssh-keygen`
-  first in `PATH`. It is given no agent, so only keys in clear are found
+- **Local shell** - in the menu and in the host list, at its end until
+  dragged to another row after a long press, as hosts are, Android's own
+  `sh` and toybox as the app user, in its home directory, with `ssh`,
+  `scp`, `sftp`, `ssh-add`, `ssh-agent` and `ssh-keygen` first in
+  `PATH`. The app keeps its row, which is neither in the config nor in
+  an export. It is given no agent, so only keys in clear are found
   there. With All files access it also reads and writes your files in
   shared storage, under `/sdcard`. This `sh` cannot wrap the line it
   edits: a command longer than the screen scrolls sideways, a `<`, `>`

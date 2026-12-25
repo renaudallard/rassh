@@ -61,16 +61,18 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
     private var askedSetUp = false
     private lateinit var adapter: TwoLineAdapter
     private lateinit var quick: EditText
-    private var hosts: List<Host> = emptyList()
+    /* What each row of the list shows, a host or, null, the local shell. */
+    private var rows: List<Host?> = listOf(null)
     private lateinit var list: ListView
+    private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
     /*
-     * The host a long press holds: its row, the one it was taken from,
-     * its menu, whether it moves, the pointer of the finger, where it
-     * went down and where it is.
+     * The host or local shell a long press holds: its row, the one it was
+     * taken from, the menu of a host, whether it moves, the pointer of the
+     * finger, where it went down and where it is.
      */
     private var held = -1
-    /* Hosts changed while one was held, read again once it is let go. */
+    /* Hosts changed while a row was held, read again once it is let go. */
     private var stale = false
     private var heldFrom = -1
     private var heldMenu: PopupMenu? = null
@@ -119,17 +121,16 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
         list = findViewById(R.id.hosts)
         list.adapter = adapter
         list.setOnItemClickListener { _, _, position, _ ->
-            val name = hosts.getOrNull(position)?.name
+            val name = rows[position]?.name
             if (name == null) localShell()
             else launch(Launch(name, paths.ssh, SSH + name, paths.home.path, name))
         }
         list.setOnItemLongClickListener { _, view, position, _ ->
-            /* The local shell is no host: it has no menu and stays last. */
-            if (position == hosts.size) return@setOnItemLongClickListener false
             held = position
             heldFrom = position
             moving = false
-            heldMenu = hostMenu(view, hosts[position].name)
+            /* The local shell is no host: it moves but has no menu. */
+            heldMenu = rows[position]?.let { hostMenu(view, it.name) }
             true
         }
         list.setOnTouchListener { _, e ->
@@ -264,20 +265,23 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
 
     override fun sessionsChanged() {
         invalidateOptionsMenu()
-        adapter.items = rows()
+        adapter.items = lines()
     }
 
     private fun loadHosts() {
-        hosts = try {
+        val hosts = try {
             paths.readConfig().hosts
         } catch (e: IOException) {
             toast(getString(R.string.config_read_failed, e.reason))
             emptyList()
         }
+        /* The local shell comes last unless it was moved, or there are fewer hosts since. */
+        val shell = prefs.getInt(PREF_SHELL, hosts.size).coerceIn(0, hosts.size)
+        rows = hosts.take(shell) + null + hosts.drop(shell)
         held = -1
         stale = false
         adapter.held = -1
-        adapter.items = rows()
+        adapter.items = lines()
         /* Not the list's own empty view, the local shell is always in the list. */
         findViewById<View>(R.id.empty).visibility = if (hosts.isEmpty()) View.VISIBLE else View.GONE
     }
@@ -285,10 +289,11 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
     /*
      * Once a long press shows the menu of a host, moving the finger
      * closes it and takes the host along, its place in the config is
-     * saved when the finger is lifted. The list scrolls while the finger
-     * is near its top or bottom edge. The list long-presses the row of
-     * the last finger down, or of the one it keeps when that one is
-     * lifted, the drag follows the same finger only.
+     * saved when the finger is lifted. The local shell moves the same way,
+     * its row is kept by the app. The list scrolls while the finger is
+     * near its top or bottom edge. The list long-presses the row of the
+     * last finger down, or of the one it keeps when that one is lifted,
+     * the drag follows the same finger only.
      */
     private fun drag(e: MotionEvent) {
         when (e.actionMasked) {
@@ -336,12 +341,12 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
     private fun follow() {
         /* A small window may leave the list no height. */
         val y = heldY.toInt().coerceAtMost(list.height - 1).coerceAtLeast(0)
-        val to = list.pointToPosition(list.width / 2, y).coerceAtMost(hosts.lastIndex)
+        val to = list.pointToPosition(list.width / 2, y)
         if (to == AdapterView.INVALID_POSITION || to == held) return
-        hosts = hosts.toMutableList().apply { add(to, removeAt(held)) }
+        rows = rows.toMutableList().apply { add(to, removeAt(held)) }
         held = to
         adapter.held = to
-        adapter.items = rows()
+        adapter.items = lines()
     }
 
     private val scroll = object : Runnable {
@@ -360,7 +365,7 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
     }
 
     private fun drop() {
-        val name = hosts[held].name
+        val name = rows[held]?.name
         val to = held
         held = -1
         adapter.held = -1
@@ -370,23 +375,42 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
             if (stale) loadHosts()
             return
         }
-        try {
-            val config = SshConfig.parse(paths.textOf(paths.config))
-            if (config.move(name, to)) paths.writeText(paths.config, config.toString())
-            else sayInFull(getString(R.string.move_refused, name))
-        } catch (e: IOException) {
-            toast(getString(R.string.config_failed, e.reason))
-        }
+        if (name == null || moveHost(name, rows.take(to).count { it != null })) keepShell()
         loadHosts()
     }
 
-    /* The hosts, then the local shell. One with a session running says so. */
-    private fun rows(): List<Pair<String, String>> {
+    /* Whether the host is now at place to of the hosts, saying why not. */
+    private fun moveHost(name: String, to: Int): Boolean {
+        try {
+            val config = SshConfig.parse(paths.textOf(paths.config))
+            /* It only went past the local shell, which the config does not know. */
+            if (config.hosts.getOrNull(to)?.name == name) return true
+            if (config.move(name, to)) {
+                paths.writeText(paths.config, config.toString())
+                return true
+            }
+            sayInFull(getString(R.string.move_refused, name))
+        } catch (e: IOException) {
+            toast(getString(R.string.config_failed, e.reason))
+        }
+        return false
+    }
+
+    /* Keep the row of the local shell. The last one is not kept, it stays last as hosts are added. */
+    private fun keepShell() {
+        val row = rows.indexOf(null)
+        prefs.edit().apply { if (row == rows.lastIndex) remove(PREF_SHELL) else putInt(PREF_SHELL, row) }.apply()
+    }
+
+    /* The title and text of each row. One with a session running says so. */
+    private fun lines(): List<Pair<String, String>> {
         val open = binding.service?.sessions.orEmpty().filter { it.isRunning }.mapNotNull { it.server }.toSet()
         fun row(title: String, text: String, server: String) =
             title to if (server in open) getString(R.string.host_open, text) else text
-        return hosts.map { row(it.name, summary(it), it.name) } +
-            row(getString(R.string.local_shell), getString(R.string.on_phone), LOCAL)
+        return rows.map {
+            if (it == null) row(getString(R.string.local_shell), getString(R.string.on_phone), LOCAL)
+            else row(it.name, summary(it), it.name)
+        }
     }
 
     private fun summary(h: Host): String = buildString {
@@ -771,10 +795,10 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
             /*
              * The screen of the import may have been recreated meanwhile, at
              * its fingerprint prompt for one: the one shown reads the hosts
-             * again, unless a host is being dragged there.
+             * again, unless a row is being dragged there.
              */
             REQUEST_IMPORT -> importFrom(uri, paths, vault, { binding.service?.keysInUse.orEmpty() }) {
-                /* A host only waits when a finger moves it, a long press from a keyboard ends with no touch. */
+                /* A row only waits when a finger moves it, a long press from a keyboard ends with no touch. */
                 shown?.get()?.takeIf { !it.isDestroyed }?.let {
                     if (it.held < 0 || !it.moving) it.loadHosts() else it.stale = true
                 }
@@ -836,7 +860,10 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
         private const val LOCAL = ""
         private const val REQUEST_EXPORT = 1
         private const val REQUEST_IMPORT = 2
-        /* How far the list scrolls on each frame while a host is held near its edge, in dp. */
+        private const val PREFS = "hosts"
+        /* The row of the local shell, when it is not the last. */
+        private const val PREF_SHELL = "shell"
+        /* How far the list scrolls on each frame while a row is held near its edge, in dp. */
         private const val SCROLL_STEP = 8
         /* When the check before a delete is said to run, in ms. */
         private const val SLOW_CHECK = 500L
