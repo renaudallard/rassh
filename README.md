@@ -138,14 +138,16 @@ keys are encrypted and unlocked with it.
   `ForwardAgent yes`, read by its own ssh without the app's options,
   gets no key either. A host whose `IdentityAgent` is set, by a `Host *`
   block for one, uses that agent instead and gets no vault key
-- **Key management** - generate ed25519, ecdsa, rsa or mldsa44-ed25519
-  keys, import, rename or delete private keys, create a missing public
-  key or one ssh cannot load, show, copy or share public keys. Each key
-  is listed with whether it is encrypted in the vault or in clear and,
-  from its public key, its type, comment and SHA-256 fingerprint, as ssh
-  prints it. OpenSSH 10.6 renamed the experimental
-  `ssh-mldsa44-ed25519@openssh.com` keys, mldsa44-ed25519 keys made with
-  older versions of rassh no longer load and must be generated again
+- **Key management** - generate ed25519, ecdsa (P-384), rsa,
+  mldsa44-ed25519 or mldsa87-p384 keys, import, rename or delete private
+  keys, create a missing public key or one ssh cannot load, show, copy
+  or share public keys. Each key is listed with whether it is encrypted
+  in the vault or in clear and, from its public key, its type, comment
+  and SHA-256 fingerprint, as ssh prints it. An OpenSSH server takes
+  mldsa87-p384 keys from version 10.7 on. OpenSSH 10.6 renamed the
+  experimental `ssh-mldsa44-ed25519@openssh.com` keys, mldsa44-ed25519
+  keys made with older versions of rassh no longer load and must be
+  generated again
 - **File browser** - Browse files in the menu of a saved host: browse,
   download, upload, rename, delete files and empty folders and create
   folders over SFTP, through `ssh`, so the host's options, jump hosts
@@ -616,12 +618,12 @@ project's own pages and sources.
 
 rassh is the only one running OpenSSH behind an SSH interface, so
 `~/.ssh/config` works as on a desktop, `ProxyCommand` and `Match`
-included, and new algorithms such as `mldsa44-ed25519` keys come with
+included, and new algorithms such as `mldsa87-p384` keys come with
 OpenSSH. Termux has the same programs, as a general shell with keys in
 plain files. ConnectBot and Termius can keep keys in the Keystore that
 never leave it, but only RSA or ECDSA ones, no Ed25519 and no
-post-quantum keys. rassh keeps Ed25519 and `mldsa44-ed25519` keys in a
-vault that is useless without the Keystore key and a fingerprint, so a
+post-quantum keys. rassh keeps Ed25519 and post-quantum keys in a vault
+that is useless without the Keystore key and a fingerprint, so a
 copy of its files reveals nothing. They are decrypted only in memory,
 into the agent of the connection, until the login or for 60 seconds at
 most. JuiceSSH is no longer on Google Play.
