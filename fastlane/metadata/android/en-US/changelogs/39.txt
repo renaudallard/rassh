@@ -1,0 +1,5 @@
+- OpenSSH updated to 10.7p1, with many security and bug fixes
+- mldsa87-p384 keys, post-quantum with a higher security margin, can be generated and work without extra options
+- New ecdsa keys are on P-384
+- Deleting or renaming a host, and importing, now tell when ssh refuses the configuration of another host
+- ssh -V says 10.7p2, a slip in the OpenSSH release
