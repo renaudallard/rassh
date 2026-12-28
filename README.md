@@ -64,11 +64,12 @@ keys are encrypted and unlocked with it.
   them, deleting it deletes them. Renaming or deleting a host other
   hosts may reach through `ProxyJump` asks first, naming them, as ssh
   would then take its name for a plain host name there, without its
-  block, every word of their `ProxyJump` values counting. ssh checks the
-  file before it is saved, for each host its `Host` lines name and for a
-  name they do not, like those of quick connect, since one bad line
-  would stop them all: ssh reads every block, and an option a host's own
-  `IgnoreUnknown` lets pass stops the others. Another host ssh refused
+  block, every word of their `ProxyJump` values counting, and tells when
+  ssh refuses the file for a host, whose jump hosts are then unknown. ssh
+  checks the file before it is saved, for each host its `Host` lines name
+  and for a name they do not, like those of quick connect, since one bad
+  line would stop them all: ssh reads every block, and an option a host's
+  own `IgnoreUnknown` lets pass stops the others. Another host ssh refused
   already does not stop the change. A check is given up after 30 seconds
   on one host, as when a `Match exec` command does not end, or with
   Back, and nothing is saved then. A file changed during that check is
@@ -477,8 +478,10 @@ yet:
   of a `ProxyJump` value counts, a user or a port too, as a shell splits
   it for ssh, and no `Host` block comes in when such a value holds `$`,
   a backquote, `~`, `*`, `?`, `{` or `}`, which the shell would expand,
-  or a word starting with `-`, which ssh would take as an option. A jump
-  host named with `%` tokens or escapes, or reached through
+  or a word starting with `-`, which ssh would take as an option. Nor
+  does one when ssh refuses the config here for a host, whose jump hosts
+  are then unknown: the import tells which host and why. A jump host
+  named with `%` tokens or escapes, or reached through
   `ProxyCommand`, is not seen. ssh checks the result first, as when
   saving one, and nothing is imported if it refuses it: a host relying
   on a global `IgnoreUnknown` line left out would make it refuse them

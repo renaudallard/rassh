@@ -413,8 +413,27 @@ class SshConfigTest {
     fun namesListsEveryPlainName() {
         val config = SshConfig.parse("Host web db\nHost mail # prod\nHost !x *.lan\nMatch host y\nHost web\n")
         assertEquals(listOf("web", "db", "mail"), config.names)
-        assertEquals(listOf("*.lan"), config.patterns)
-        assertEquals(listOf("*", "db?"), SshConfig.parse("Host *\nHost db? !db1 *\n").patterns)
+        assertEquals(listOf("*.lan" to "_.lan", "*.lan" to "________.lan"), config.patterns)
+        assertEquals(listOf("*" to "_", "*" to "________", "db?" to "db_"),
+            SshConfig.parse("Host *\nHost db? !db1 *\n").patterns)
+    }
+
+    @Test
+    fun patternNamesMatchOtherPatternsByTheirWildcardsOnly() {
+        fun names(text: String) = SshConfig.parse(text).patterns.map { it.second }
+        /* Not what a host, a negation or a Match line spells out. */
+        assertEquals(listOf("db+"), names("Host db? !db_\n"))
+        assertEquals(listOf("db+"), names("Host db?\nMatch host db_\n"))
+        assertEquals(listOf("db0"), names("Host db_ a+b\nHost db?\n"))
+        /* ssh lowercases the patterns of a Match host line. */
+        val used = ('A'..'Y').joinToString("") + "_+0123456789"
+        assertEquals(listOf("qz", "qzzzzzzzz"), names("Host $used\nHost q*\n"))
+        /* None left, still a name ssh takes. */
+        assertEquals(listOf("q_", "q________"), names("Host ${used}Z\nHost q*\n"))
+        /* ssh takes no name with these characters, nor one starting with a dash. */
+        assertEquals(listOf("a._", "a.________"), names("Host web,* [ab]? -* *;x *@x ssh://* a.*\n"))
+        /* But with these, which the app takes in no name. */
+        assertEquals(listOf("a/_", "a=_", "a!_", "a#_"), names("Host a/? a=? a!? a#?\n"))
     }
 
     @Test

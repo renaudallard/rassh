@@ -376,7 +376,7 @@ class HostActivity : KeyboardActivity() {
         }
         /* The host saved first, ssh's message is most likely about it. */
         val names = checkedNames(config, listOf(n))
-        /* Its old name stays in the ProxyJump of other hosts, see jumpingThrough(), web for Web too. */
+        /* Its old name stays in the ProxyJump of other hosts as saved, see jumpingThrough(), web for Web too. */
         val renamed = original?.takeIf { it != n }
         /*
          * One ssh -G for each host, a long config takes a while: over the
@@ -387,12 +387,12 @@ class HostActivity : KeyboardActivity() {
         /* ssh may run Match exec, not on the UI thread. */
         thread(name = "check-config") {
             var refused: Pair<String, String>? = null
-            var through = emptyList<String>()
+            var through = Jumping(emptyList(), null)
             /* Not ssh's verdict, the check itself could not run. */
             var failed: String? = null
             try {
                 refused = configRefusal(paths, text, names, read, listOf(n))
-                if (refused == null && renamed != null) through = jumpingThrough(paths, read, renamed)
+                if (refused == null && renamed != null) through = jumpingThrough(paths, text, renamed, n)
             } catch (e: IOException) {
                 failed = e.reason
             }
@@ -412,9 +412,13 @@ class HostActivity : KeyboardActivity() {
                         .open()
                     return@runOnUiThread
                 }
-                if (through.isNotEmpty()) {
+                /* A host ssh refused before the change too, see configRefusal(), may jump through it. */
+                val refusal = through.refusal?.let { refusedMessage(it, R.string.config_jumps_unknown) }
+                if (through.hosts.isNotEmpty() || refusal != null) {
+                    val jumps = if (through.hosts.isEmpty()) null
+                        else getString(R.string.jump_rename, renamed, shownHosts(through.hosts))
                     AlertDialog.Builder(this)
-                        .setMessage(getString(R.string.jump_rename, renamed, shownHosts(through)))
+                        .setMessage(listOfNotNull(jumps, refusal).joinToString("\n\n"))
                         .setPositiveButton(R.string.rename) { _, _ -> write(text, read, n) }
                         .setNegativeButton(R.string.cancel, null)
                         .open()

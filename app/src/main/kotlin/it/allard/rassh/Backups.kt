@@ -313,7 +313,9 @@ private fun Activity.store(paths: Paths, vault: Vault, items: List<Backup.Item>,
                 else append(paths, vault, key, items, present, seal, merged, here)
             /* Any host may be another server now, as when edited. The provider may be slow. */
             if (replace) thread(name = "drop-resume") { applicationContext.dropResumables() }
-            toast(getString(R.string.imported, hosts, keys))
+            val imported = getString(R.string.imported, hosts, keys)
+            val refusal = merged?.refusal?.let { refusedMessage(it, R.string.config_jumps_unknown) }
+            if (refusal == null) toast(imported) else sayInFull(imported + "\n\n" + refusal)
         } catch (e: IOException) {
             /* What to do comes last, try again for one. */
             sayInFull(getString(R.string.restore_failed, e.reason))
@@ -401,22 +403,33 @@ private fun keyNamesAfter(paths: Paths, names: List<String>) {
 /*
  * The config with the hosts of an export added, the text it was made
  * from, the hosts added and the names ssh must take it for, see
- * checkedNames().
+ * checkedNames(). With a refusal, of the config as it was, none is added.
  */
-private class Merged(val read: String, val text: String, val added: List<String>, val names: List<String>)
+private class Merged(val read: String, val text: String, val added: List<String>, val names: List<String>,
+    val refusal: Pair<String, String>? = null)
 
 /*
  * The hosts of items added to the config, null when there are none to
- * add or when any may be a jump host here, see reachedNames().
+ * add or when any may be a jump host here, see reachedNames(). When that
+ * is for ssh refusing the config for a host here, which one is told.
  */
 @Throws(IOException::class)
 private fun merge(paths: Paths, items: List<Backup.Item>): Merged? {
-    val theirs = items.find { it.type == Backup.FILE && it.name == CONFIG } ?: return null
+    val export = items.find { it.type == Backup.FILE && it.name == CONFIG } ?: return null
+    val theirs = SshConfig.parse(Paths.utf8(export.data, CONFIG))
     val read = paths.textOf(paths.config)
+    /* All here already, nothing to ask ssh about nor to tell of. */
+    if (SshConfig.parse(read).addMissing(theirs).isEmpty()) return null
     val mine = SshConfig.parse(read)
     /* Of patterns too, an export's host may be the jump host of the hosts one matches. */
-    val reached = reachedNames(paths, read, checkedNames(mine, mine.patterns)) ?: return null
-    val added = mine.addMissing(SshConfig.parse(Paths.utf8(theirs.data, CONFIG)), reached)
+    val tried = triedNames(mine)
+    val names = tried.map { it.second }
+    val reached = reachedNames(paths, read, names)
+    if (reached == null) {
+        val (given, out) = configRefusal(paths, read, names, read, names) ?: return null
+        return Merged(read, read, emptyList(), emptyList(), Pair(tried.first { it.second == given }.first, out))
+    }
+    val added = mine.addMissing(theirs, reached)
     if (added.isEmpty()) return null
     return Merged(read, mine.toString(), added, checkedNames(mine, added))
 }
@@ -454,7 +467,7 @@ private fun Context.append(paths: Paths, vault: Vault, key: ByteArray?, items: L
         if (missing.isEmpty()) null else start + missing.joinToString("\n", postfix = "\n")
     }
     /* Merged and checked before anything is written. */
-    val texts = listOf(paths.config to merged?.text, knownFile to knownText)
+    val texts = listOf(paths.config to merged?.takeIf { it.added.isNotEmpty() }?.text, knownFile to knownText)
         .mapNotNull { (file, text) -> text?.let { file to it } }
     for ((file, text) in texts) Paths.checkText(file.name, text)
     val names = present + keys.map { it.name }

@@ -677,7 +677,7 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
                 jumpingThrough(paths, paths.textOf(paths.config), name)
             } catch (e: IOException) {
                 failed = e.reason
-                emptyList()
+                Jumping(emptyList(), null)
             }
             runOnUiThread {
                 checkingJumps = false
@@ -690,10 +690,11 @@ class MainActivity : KeyboardActivity(), SessionService.Listener {
     private var checkingJumps = false
     private val slowCheck = Runnable { toast(getString(R.string.config_checking)) }
 
-    /* Asked anyway when the check could not run, saying so. */
-    private fun confirmDelete(name: String, through: List<String>, failed: String?) {
-        var message = if (through.isEmpty()) getString(R.string.delete_host, name)
-            else getString(R.string.jump_delete, name, shownHosts(through))
+    /* Asked anyway when the check could not run or ssh refused a host, saying so. */
+    private fun confirmDelete(name: String, through: Jumping, failed: String?) {
+        var message = if (through.hosts.isEmpty()) getString(R.string.delete_host, name)
+            else getString(R.string.jump_delete, name, shownHosts(through.hosts))
+        through.refusal?.let { message += "\n\n" + refusedMessage(it, R.string.config_jumps_unknown) }
         if (failed != null) message += "\n\n" + getString(R.string.config_check_failed, failed)
         AlertDialog.Builder(this)
             .setMessage(message)

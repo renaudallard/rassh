@@ -35,17 +35,23 @@ data class Host(
     val other: List<String> = emptyList(),
 ) {
     companion object {
+        /*
+         * Whether ssh takes name as the host of a destination: it refuses a
+         * leading - and these characters, see ssh_valid_hostname() in
+         * readconf.c, a - would also make an option, and reads one with @
+         * as user@host and one starting with ssh:// as a URI, before it
+         * looks for the Host block.
+         */
+        fun isDestination(name: String): Boolean =
+            name.isNotEmpty() && !name.startsWith("-") && !name.startsWith("ssh://") &&
+                name.none { it.isWhitespace() || it.isISOControl() || it in "'`\"$\\;&<>|(){},*?[]@" }
+
         /**
          * A name usable as a single Host pattern without wildcards, and by
-         * ssh as a destination: ssh_valid_hostname() in readconf.c refuses
-         * a leading - and these characters, a - would also make an option.
-         * ssh reads a destination with @ as user@host and one starting with
-         * ssh:// as a URI, before it looks for the Host block. sftp and
-         * scp take the host out of [ ], which a name thus cannot hold.
+         * ssh as a destination. sftp and scp take the host out of [ ],
+         * which a name thus cannot hold.
          */
-        fun isValidName(name: String): Boolean =
-            name.isNotEmpty() && !name.startsWith("-") &&
-                name.none { it.isWhitespace() || it.isISOControl() || it in "*?!,\"'#=`$\\;&<>|(){}@/[]" }
+        fun isValidName(name: String): Boolean = isDestination(name) && name.none { it in "!#=/" }
 
         /*
          * A HostName value: one word, without the characters ssh refuses
@@ -133,11 +139,22 @@ class SshConfig private constructor(
         get() = blocks.filter { equalsAscii(it.keyword, "Host") }
             .flatMap { arguments(it.value).orEmpty() }.filter { Host.isValidName(it) }.distinct()
 
-    /** Every pattern the Host lines list, negations left out: ssh -G takes one as a name the blocks of it match. */
-    val patterns: List<String>
-        get() = blocks.filter { equalsAscii(it.keyword, "Host") }
-            .flatMap { arguments(it.value).orEmpty() }
-            .filter { !it.startsWith("!") && (it.contains('*') || it.contains('?')) }.distinct()
+    /**
+     * Every pattern the Host lines list, negations left out, each with
+     * names it matches for ssh -G, which refuses wildcards. They become a
+     * character no Host or Match line holds, so that other patterns match
+     * the name by their wildcards only, and a * one or many of them, what
+     * a ? matches or not. A pattern of names ssh never takes is left out.
+     */
+    val patterns: List<Pair<String, String>>
+        get() {
+            val fill = FILL.find { c -> blocks.none { it.value.contains(c, ignoreCase = true) } } ?: FILL.first()
+            return blocks.filter { equalsAscii(it.keyword, "Host") }
+                .flatMap { arguments(it.value).orEmpty() }
+                .filter { !it.startsWith("!") && (it.contains('*') || it.contains('?')) }
+                .flatMap { p -> listOf(1, 8).map { p to p.replace("*", "$fill".repeat(it)).replace('?', fill) } }
+                .filter { (_, name) -> Host.isDestination(name) }.distinct()
+        }
 
     fun find(name: String): Host? =
         blocks.find { it.name == name }?.let { toHost(it) }
@@ -380,6 +397,9 @@ class SshConfig private constructor(
 
     companion object {
         private const val INDENT = "    "
+
+        /* What may stand for a wildcard in a name, see patterns, the least used in host names first. */
+        private const val FILL = "_+0123456789abcdefghijklmnopqrstuvwxyz"
 
         fun parse(text: String): SshConfig {
             val header = mutableListOf<String>()

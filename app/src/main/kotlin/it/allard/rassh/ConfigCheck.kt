@@ -18,10 +18,18 @@ private const val UNLISTED = "unlisted.invalid"
 fun checkedNames(config: SshConfig, first: List<String>): List<String> =
     (first + config.names + UNLISTED).distinct()
 
-/* What to tell of a refusal from configRefusal(). */
-fun Context.refusedMessage(refusal: Pair<String, String>): String {
+/*
+ * What to call every host ssh may take config for, with the name to give
+ * ssh -G for it: checkedNames() as they are and the patterns, see
+ * SshConfig.patterns.
+ */
+fun triedNames(config: SshConfig): List<Pair<String, String>> =
+    checkedNames(config, emptyList()).map { it to it } + config.patterns
+
+/* What to tell of a refusal from configRefusal(), message being the one for the config checked or here. */
+fun Context.refusedMessage(refusal: Pair<String, String>, message: Int = R.string.config_refused): String {
     val name = if (refusal.first == UNLISTED) getString(R.string.config_unlisted) else refusal.first
-    return getString(R.string.config_refused, name, refusal.second)
+    return getString(message, name, refusal.second)
 }
 
 /* use called with a file holding text, its own: a check left running by a recreated screen may still use another. */
@@ -80,18 +88,21 @@ fun configRefusal(paths: Paths, text: String, names: List<String>, before: Strin
     }
 
 /*
- * The names ssh reaches the hosts of names, patterns too, by with text
- * as its config: their HostName, by which it reads the file again after
- * a Match final or canonicalization, and their ProxyJump hosts, whose
- * own ssh reads it for them. A block of one of those would change these
- * hosts. Null when a ProxyJump value may reach any name, see jumpNames().
+ * The names ssh reaches the hosts of names by with text as its config:
+ * their HostName, by which it reads the file again after a Match final
+ * or canonicalization, and their ProxyJump hosts, whose own ssh reads it
+ * for them. A block of one of those would change these hosts. Null when
+ * a ProxyJump value may reach any name, see jumpNames(), or ssh refuses
+ * text for one of names, which tells nothing of what it reaches.
  */
 @Throws(IOException::class)
 fun reachedNames(paths: Paths, text: String, names: List<String>): Set<String>? =
     withConfigFile(paths, text) { file ->
         names.flatMap { name ->
+            val (out, status) = dump(paths, file, name)
+            if (status != 0) return@withConfigFile null
             /* Lines end in line feeds only, see HostKeys.knownHost(). */
-            dump(paths, file, name).first.split('\n').flatMap { line ->
+            out.split('\n').flatMap { line ->
                 val (key, value) = line.trim().split(' ', limit = 2).takeIf { it.size == 2 }
                     ?: return@flatMap emptyList()
                 when (key) {
@@ -104,6 +115,12 @@ fun reachedNames(paths: Paths, text: String, names: List<String>): Set<String>? 
     }
 
 /*
+ * The hosts jumpingThrough() finds, and the first ssh refuses the config
+ * for, with what it says: where that one jumps is not known.
+ */
+class Jumping(val hosts: List<String>, val refusal: Pair<String, String>?)
+
+/*
  * The other hosts of text, as their names and patterns are, and one no
  * Host line names, whose ProxyJump may go through the host name: renamed
  * or deleted, ssh would take name for a host name there, without its
@@ -111,18 +128,23 @@ fun reachedNames(paths: Paths, text: String, names: List<String>): Set<String>? 
  * the value ssh -G prints, as typed or lowercased: ssh matches Host
  * lines lowercased again in a final pass, which Match final or
  * CanonicalizeHostname bring. One the shell would expand counts too.
+ * now is what name is called in text, not another host once renamed.
  */
 @Throws(IOException::class)
-fun jumpingThrough(paths: Paths, text: String, name: String): List<String> =
+fun jumpingThrough(paths: Paths, text: String, name: String, now: String = name): Jumping =
     withConfigFile(paths, text) { file ->
-        val config = SshConfig.parse(text)
-        (checkedNames(config, emptyList()) + config.patterns).filter { it != name }.filter { other ->
-            dump(paths, file, other).first.split('\n').any { line ->
+        var refusal: Pair<String, String>? = null
+        val others = triedNames(SshConfig.parse(text)).filter { it.first != name && it.first != now }
+        val hosts = others.filter { (other, given) ->
+            val (out, status) = dump(paths, file, given)
+            if (status != 0 && refusal == null) refusal = Pair(other, out)
+            out.split('\n').any { line ->
                 val (key, value) = line.trim().split(' ', limit = 2).takeIf { it.size == 2 } ?: return@any false
                 key == "proxyjump" &&
                     jumpNames(value).let { words -> words == null || words.any { it == name || lowerAscii(it) == name } }
             }
-        }
+        }.map { it.first }.distinct()
+        Jumping(hosts, refusal)
     }
 
 /* Hosts as jumpingThrough() gives them, for a message. */
