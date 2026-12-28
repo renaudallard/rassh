@@ -56,8 +56,9 @@ data class Host(
         /*
          * A HostName value: one word, without the characters ssh refuses
          * in a host name given on its command line, see ssh_valid_hostname()
-         * in readconf.c. ssh takes one from the config as written, and %h
-         * hands it to the shell of a ProxyCommand as it is.
+         * in readconf.c, but * ? [ and ], which cannot start a command. ssh
+         * takes one from the config as written, and %h hands it to the
+         * shell of a ProxyCommand as it is.
          */
         fun isValidWord(value: String): Boolean =
             !value.startsWith("-") &&
@@ -69,12 +70,13 @@ data class Host(
 
         /*
          * A User value, without the characters ssh refuses in a user name
-         * it expanded, see ssh_valid_ruser() in readconf.c: one taken from
+         * it expanded, see ssh_valid_ruser() in readconf.c, but those that
+         * cannot start a command, * ? [ ] and a backslash: one taken from
          * the config as written is not checked, and %r hands it to the
          * shell of a ProxyCommand as it is. What ${NAME} gives ssh checks
-         * itself. A backslash cannot start a command and stays allowed: a
-         * Windows account such as CORP\jdoe, refused on ssh's command line,
-         * can only be given here. Spaces are quoted when saved.
+         * itself. A Windows account such as CORP\jdoe, refused on ssh's
+         * command line, can only be given here. Spaces are quoted when
+         * saved.
          */
         fun isValidUser(value: String): Boolean {
             val literal = value.replace(ENVIRONMENT, "x")
@@ -297,8 +299,8 @@ class SshConfig private constructor(
      * HostKeyAlias or ProxyJump it sets: what the host editor takes, and
      * plain(), with no bracket in a HostName or User, which have no use of
      * one. A ProxyJump hop keeps the slashes of an ssh:// URI, and its user
-     * and host are no . or .. and start with no dash, the host of the last
-     * being %j. ssh takes the rest of a ProxyJump line past blanks and =
+     * and host are no . or .. and start with no dash, all the hops being
+     * %j. ssh takes the rest of a ProxyJump line past blanks and =
      * as it is, up to a # and without the blanks C takes as such ending it,
      * not its first word, see parse_jump() in readconf.c and rtrim() in
      * misc.c: a no-break space stays. It puts a User there as written: the

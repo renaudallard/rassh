@@ -599,7 +599,8 @@ than the one the workflow names.
 
 ## Compared with other clients
 
-As of October 2026, from each project's own pages and sources.
+As of October 2026, the OpenSSH versions as of December, from each
+project's own pages and sources.
 
 | | rassh | Termux + openssh | ConnectBot | Termius | Haven |
 | --- | --- | --- | --- | --- | --- |
